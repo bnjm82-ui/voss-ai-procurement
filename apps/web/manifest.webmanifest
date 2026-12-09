@@ -1,0 +1,11 @@
+{
+  "name": "Voss AI Procurement Cockpit",
+  "short_name": "Voss AI",
+  "description": "KI-Agenten für die Beschaffung in der Bauwirtschaft: Anfrage, Agenten, Freigabe, KPI.",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#070b16",
+  "theme_color": "#070b16",
+  "lang": "de",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
