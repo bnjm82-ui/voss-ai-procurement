@@ -3,12 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voss AI Procurement Cockpit</title>
+<title>Voss AI Procurement</title>
 <meta name="claude:search" content="Dashboard-App für KI-gestützte Beschaffung im Bau mit fiktiven Beispieldaten. Geführter Ablauf von der Anfrage über sechs Agenten und die menschliche Freigabe bis zu KPI, dazu Bieterliste, BKP-Portfolio und Gebäudemodell mit Grundrissen, Schnitt, Ansichten, Details und 3D. Dunkles, modernes Cockpit-Design.">
 <meta name="theme-color" content="#070b16">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div class="aurora"></div>
@@ -34,13 +33,6 @@
   </main>
 </div>
 <div class="tip" id="tip"></div>
-<script src="vendor/three.min.js"></script>
-<script src="js/data.js"></script>
-<script src="js/store.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/bim.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/views.js"></script>
-<script src="js/app.js"></script>
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -114,5 +114,4 @@
   window.VAPP = { render, go };
   render();
   if (r.o.demo) setTimeout(demo, 400);
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

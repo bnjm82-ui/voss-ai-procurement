@@ -1,0 +1,34 @@
+# Fahrplan: vom Cockpit 2.0 zum marktreifen Produkt
+
+Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-App** aus demselben Code.
+
+## Etappe 1: Fundament (dieser Stand)
+- Cockpit 2.0 unverändert ins Repository übernommen (eigener Commit als Ausgangspunkt).
+- Fachlogik aus `engine.js`, `store.js`, `data.js` nach `packages/core` (TypeScript) gezogen.
+- Paritätstest: Für alle 30 BKP-Pakete liefert die neue Logik exakt dieselben Freigabestufen, Preisspiegel, Bewertungen und KPI wie Cockpit 2.0.
+- CSV-Import gehärtet: BKP-Nummern, Bewertungen und Nachhaltigkeitsklassen werden geprüft. Vorher konnte eine präparierte Bieterliste Code in die Oberfläche einschleusen und eine Bewertung über 5 die Bieteransicht zum Absturz bringen.
+- Build mit Vite, three.js als Abhängigkeit statt Kopie, fehlender Service Worker entfernt.
+- CI: Typprüfung, Unit-Tests, Build, Browser-Tests aller Ansichten.
+
+## Etappe 2: Server, Daten, Benutzer
+- API (Node/TypeScript) und Datenbank (PostgreSQL) für Projekte, BKP-Pakete, Bieter, LV, Angebote, Freigaben.
+- Mandantenfähigkeit (eine Firma = ein Mandant), Login, Rollen: Einkauf, Einkaufsleitung, Geschäftsleitung, Lesezugriff.
+- Unveränderliches Freigabeprotokoll (Audit-Trail) für jede Vergabe.
+- Regelwerk (Schwellen A/B, Eskalationsregeln, Gewichtung) je Mandant konfigurierbar.
+- Oberfläche liest und schreibt über die API statt localStorage.
+
+## Etappe 3: Echte Agenten
+- Agenten mit Claude-API statt Simulation: LV-Entwurf aus Mengen, Angebotsauswertung aus PDF/Excel, Prüfung auf Spekulationspreise und Lücken, Vergabeempfehlung mit Begründung.
+- Mensch bleibt in der Schleife: jede Empfehlung mit Quellenangabe, Freigabe nach Stufe.
+- Kostenkontrolle und Protokoll je Agentenlauf.
+
+## Etappe 4: Datenanbindung im Bau
+- Import von Bieterlisten und LV (CSV/Excel, SIA 451), IFC-Modell statt Referenzgebäude.
+- Export: Preisspiegel, Vergabeantrag als PDF, Ausschreibungsunterlagen.
+- E-Mail-Versand der Anfragen an Bieter und Eingang der Angebote.
+
+## Etappe 5: Betrieb und Markteintritt
+- Hosting in der Schweiz, Backups, Monitoring, Sicherheitsprüfung.
+- Datenschutz nach revDSG/DSGVO, AGB, Auftragsverarbeitung.
+- Onboarding, Demo-Mandant mit Referenzszenario, Preismodell.
+- Desktop-App (Tauri) aus dem Web-Code.
