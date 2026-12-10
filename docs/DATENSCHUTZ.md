@@ -23,6 +23,10 @@ Keine besonders schützenswerten Personendaten vorgesehen. Angebote enthalten vo
 - Ein Kunde kann die KI für seinen Mandanten sperren (Monatsbudget USD 0 in der Verwaltung); eine ganze Installation läuft mit `KI=simulation` ohne KI. Die Software funktioniert dann regelbasiert.
 - Gesendet wird nur, was der Auftrag braucht: das Angebot bzw. Preisspiegel, Paket und Bieter-Kennzahlen. Keine Benutzerkonten, keine Passwörter.
 
+## Push-Mitteilungen aufs Handy
+
+Mitteilungen laufen über den Push-Dienst des Handy-Herstellers (Apple, Google; Server teils ausserhalb der Schweiz). Der Inhalt ist Ende-zu-Ende verschlüsselt und bewusst knapp: BKP-Nummer, Bezeichnung und Freigabestufe, keine Beträge oder Bieternamen. Gespeichert werden je Gerät nur die Push-Adresse und ihre Schlüssel; Ausschalten in der App löscht sie.
+
 ## Grundsätze in der Software
 - **Datensparsamkeit**: keine Tracking- oder Analyse-Dienste, keine Drittanbieter-Skripte, keine Werbe-Cookies. Es gibt genau ein technisch notwendiges Sitzungs-Cookie (`voss_sid`, HttpOnly, 12 h). Ein Cookie-Banner ist dafür nicht nötig.
 - **Zugriff nach Rolle**, Mandantentrennung in jeder Abfrage.

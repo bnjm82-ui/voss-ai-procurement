@@ -11,8 +11,9 @@ import { setzeServerFrage, type ServerAntwort } from "./cockpit/frag";
 import { HEUTE } from "./cockpit/kennzahlen";
 import { druckeVergabeantrag } from "./vergabeantrag";
 import { loc, sprache, tr } from "./i18n";
+import { mitBestaetigung } from "./handy/bestaetigung";
 
-export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
+export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; bestaetigt?: "passkey" | "code" | null; quelle?: "cockpit" | "handy"; }
 
 const ROLLE: Record<string, string> = { admin: tr("Administration"), geschaeftsleitung: tr("Geschäftsleitung"), einkaufsleitung: tr("Einkaufsleitung"), einkauf: tr("Einkauf"), lesen: tr("Nur lesen") };
 const ART: Record<EntscheidServer["art"], string> = { freigabe: tr("Freigegeben"), verhandeln: tr("Zurück an Verhandlung"), ablehnen: tr("Abgelehnt, Neuausschreibung") };
@@ -25,7 +26,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
 
   /* ---------- Freigaben aus dem Server übernehmen ---------- */
   const zeit = (z: string) => new Date(z).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" });
-  const zeile = (e: EntscheidServer) => esc(`${zeit(e.erstellt_am)} · ${tr("{a} durch {p} ({r})", { a: ART[e.art], p: e.benutzer, r: ROLLE[e.rolle] ?? e.rolle })}, ${tr("Stufe {s}", { s: VE.STUFE[e.stufe] })}${e.art === "freigabe" && e.bieter_name ? `: ${e.bieter_name}, ${VE.chf(e.betrag ?? 0)}` : ""}${e.begruendung ? ` · „${e.begruendung}“` : ""}`);
+  const zeile = (e: EntscheidServer) => esc(`${zeit(e.erstellt_am)} · ${tr("{a} durch {p} ({r})", { a: ART[e.art], p: e.benutzer, r: ROLLE[e.rolle] ?? e.rolle })}, ${tr("Stufe {s}", { s: VE.STUFE[e.stufe] })}${e.art === "freigabe" && e.bieter_name ? `: ${e.bieter_name}, ${VE.chf(e.betrag ?? 0)}` : ""}${e.begruendung ? ` · „${e.begruendung}“` : ""}${e.quelle === "handy" ? " · " + tr("per Handy") : ""}${e.bestaetigt ? " · " + tr("bestätigt mit {m}", { m: e.bestaetigt === "passkey" ? "Passkey" : tr("Code") }) : ""}`);
   function uebernehme() {
     for (const k of Object.keys(F.dec)) delete F.dec[k];
     const jeBkp: Record<string, EntscheidServer[]> = {};
@@ -50,13 +51,22 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
       begruendung = b;
     }
     try {
-      const e = await api<EntscheidServer>("POST", `/api/projekte/${projektId}/pakete/${encodeURIComponent(F.k)}/entscheide`, { art, begruendung });
+      const bkp = F.k;
+      // Mit Passkey oder Zwei-Faktor-Code verlangt der Server eine Bestätigung je Entscheid
+      const e = await mitBestaetigung(best => api<EntscheidServer>("POST", `/api/projekte/${projektId}/pakete/${encodeURIComponent(bkp)}/entscheide`, { art, begruendung, ...(best ? { bestaetigung: best } : {}) }),
+        art === "freigabe" ? "Freigabe bestätigen" : "Entscheid bestätigen", `BKP ${bkp}: ${ART[art]}`);
+      if (!e) return;
       liste.push(e);
       uebernehme();
       VAPP.render();
       meldung(art === "freigabe" ? tr("BKP {k} freigegeben und protokolliert", { k: e.bkp }) : tr("BKP {k}: {a} (protokolliert)", { k: e.bkp, a: ART[art] }));
     } catch (x) { meldung((x as Error).message, "fehler"); }
   };
+  // Entscheide aus der Ansicht „Freigaben“ (Handy) ins Cockpit übernehmen
+  document.addEventListener("voss:entscheid", ev => {
+    const e = (ev as CustomEvent<EntscheidServer & { projektId: string }>).detail;
+    if (e.projektId === projektId && !liste.some(x => x.id === e.id)) { liste.push(e); uebernehme(); }
+  });
   // Nach der Live-Demo wieder den gespeicherten Stand zeigen
   document.addEventListener("click", ev => {
     if ((ev.target as Element).closest("#demo")) setTimeout(() => { if (!F.auto) { uebernehme(); VAPP.render(); } }, 0);

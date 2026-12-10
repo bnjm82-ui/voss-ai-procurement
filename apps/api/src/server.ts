@@ -28,6 +28,7 @@ const app = await baueApp({
   webDir: env.WEB_DIR ?? resolve(hier, "../../web/dist"),
   logger: true,
   vertraueProxy: env.TRUST_PROXY === "1",
+  ...(env.APP_URL ? { appUrl: env.APP_URL } : {}),
   ...(env.LOGIN_LIMIT ? { loginLimit: Number(env.LOGIN_LIMIT) } : {})
 });
 const port = Number(env.PORT ?? 3000);

@@ -19,12 +19,16 @@ import { uebersetzeSzenario } from "./i18n/szenario";
 
 const w = window as unknown as Record<string, unknown>;
 
-async function ladeAnsichten() {
+async function ladeAnsichten(ich?: Ich) {
   // Reihenfolge wie in Cockpit 2.0; die Ansichten lesen beim Laden die globalen Objekte
   await import("./legacy/bim.js");
   await import("./legacy/i18n.js");
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();
+  const handy = await import("./handy");
+  handy.installiere(ich);
+  // Als Handy-App gestartet: direkt in die Freigaben
+  if (handy.startInFreigaben()) w.VSTART = "freigaben";
   await import("./legacy/app.js");
 }
 
@@ -71,7 +75,7 @@ export async function starte() {
   const VE = createEngine(VD, store);
   Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });
   Object.assign(VE.state.regeln, d.regelwerk.regeln);
-  Object.assign(w, { VD, VSTORE: store, VE });
-  await ladeAnsichten();
+  Object.assign(w, { VD, VSTORE: store, VE, VPROJEKT: pid });
+  await ladeAnsichten(ich);
   verbinde({ ich, projekte, projektId: pid, entscheide: d.entscheide, angebote: d.angebote, analysen: d.analysen, kiAktiv: d.ki.aktiv });
 }
