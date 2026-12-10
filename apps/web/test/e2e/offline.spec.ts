@@ -88,3 +88,43 @@ test("Frag das Projekt: Antwort mit Rechenweg und Quellen", async ({ page }) => 
   await expect(page.locator(".askov")).toHaveCount(0);
   expect(errs).toEqual([]);
 });
+
+test.describe("Desktop-App (Tauri) Startseite", () => {
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as any).__TAURI_INTERNALS__ = {}; (window as any).__VOSS_DESKTOP_TEST__ = true; }); });
+
+  test("prüft die Serveradresse und verbindet nur über HTTPS", async ({ page }) => {
+    const errs = fehler(page);
+    await page.route("https://voss.example.ch/**", r => r.fulfill({ contentType: "text/html", body: "<h1>Server der Firma</h1>" }));
+    await page.goto("/");
+    await expect(page.locator("#desktopform h1")).toHaveText("Verbinden");
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.locator("#desktoperr")).toContainText("Adresse des Servers");
+    await page.getByLabel("Server").fill("http://voss.example.ch");
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page.locator("#desktoperr")).toContainText("nur HTTPS");
+    await page.getByLabel("Server").fill("voss.example.ch/irgendwo");
+    await page.getByRole("button", { name: "Verbinden" }).click();
+    await expect(page).toHaveURL("https://voss.example.ch/");
+    await expect(page.locator("h1")).toHaveText("Server der Firma");
+    expect(errs).toEqual([]);
+  });
+
+  test("Offline-Demo startet das Cockpit und bleibt gewählt; Server wechseln zeigt die Startseite", async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Offline-Demo ohne Server" }).click();
+    await expect(page.locator("#view")).toContainText("Business-Apartments");
+    await page.reload();
+    await expect(page.locator("#view")).toContainText("Business-Apartments");
+    await expect(page.locator("#desktopform")).toHaveCount(0);
+    await page.goto("/?wahl=1");
+    await expect(page.locator("#desktopform")).toBeVisible();
+    expect(errs).toEqual([]);
+  });
+});
+
+test("Offline-Demo zeigt keine Verwaltung", async ({ page }) => {
+  await page.goto("/#/home");
+  await expect(page.locator("#nav")).toContainText("Übersicht");
+  await expect(page.locator('#nav a[href="#/admin"]')).toHaveCount(0);
+});

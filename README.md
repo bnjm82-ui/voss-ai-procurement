@@ -48,6 +48,10 @@ Die Agenten nutzen die Claude-API (Modell `claude-opus-5-5`, strukturierte Ausga
 
 Jede Freigabe, Regeländerung, jeder Import und jede Anmeldung landet im Prüfprotokoll. Die Einträge sind per SHA-256 verkettet; die Datenbank verbietet Änderungen und Löschungen, und die Verwaltung zeigt an, ob die Kette intakt ist.
 
+## Desktop-App
+
+Windows, macOS und Linux über Tauri: verbindet sich mit dem Server des Unternehmens oder startet die Offline-Demo. Bauen und Signieren: [docs/DESKTOP.md](docs/DESKTOP.md).
+
 ## Entwicklung
 
 Voraussetzung: Node.js 20 oder neuer. Für die Entwicklung braucht es keine Datenbank: ohne `DATABASE_URL` läuft ein eingebettetes PostgreSQL (PGlite) im Speicher.
