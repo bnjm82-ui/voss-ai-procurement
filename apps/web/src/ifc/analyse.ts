@@ -10,6 +10,7 @@
  */
 import type { IfcAPI } from "web-ifc";
 import * as W from "web-ifc";
+import { tr } from "../i18n";
 
 export type Herkunft = "klassifikation" | "merkmal" | "eigene" | "regel" | "keine";
 export interface Bauteil {
@@ -66,7 +67,7 @@ export function regelBkp(typ: string, predefined: string, text: string): string 
 
 /** Schöner Typname: IFCWALL → IfcWall */
 const TYPNAMEN: Record<string, string> = { IFCWALL: "Wand", IFCWALLSTANDARDCASE: "Wand", IFCSLAB: "Decke / Platte", IFCWINDOW: "Fenster", IFCDOOR: "Tür", IFCCOVERING: "Belag / Bekleidung", IFCSANITARYTERMINAL: "Sanitärapparat", IFCFURNITURE: "Möbel", IFCFURNISHINGELEMENT: "Ausstattung", IFCCOLUMN: "Stütze", IFCBEAM: "Träger", IFCROOF: "Dach", IFCSTAIR: "Treppe", IFCRAILING: "Geländer", IFCCURTAINWALL: "Vorhangfassade", IFCMEMBER: "Stab", IFCFOOTING: "Fundament", IFCBUILDINGELEMENTPROXY: "Sonstiges Bauteil", IFCSHADINGDEVICE: "Sonnenschutz", IFCPIPESEGMENT: "Rohr", IFCDUCTSEGMENT: "Lüftungskanal", IFCLIGHTFIXTURE: "Leuchte", IFCOPENINGELEMENT: "Öffnung" };
-export const typText = (typ: string) => TYPNAMEN[typ.toUpperCase()] ?? typ.replace(/^IFC/i, "Ifc");
+export const typText = (typ: string) => { const n = TYPNAMEN[typ.toUpperCase()]; return n ? tr(n) : typ.replace(/^IFC/i, "Ifc"); };
 
 export function analysiere(api: IfcAPI, modell: number, eigene: Record<string, string> = {}): Bauteil[] {
   const ids = (typ: number, erben = false) => { const v = api.GetLineIDsWithType(modell, typ, erben); const r: number[] = []; for (let i = 0; i < v.size(); i++) r.push(v.get(i)); return r; };

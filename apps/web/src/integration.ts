@@ -11,13 +11,14 @@ import { esc, frage, meldung } from "./ui";
 import { setzeServerFrage, type ServerAntwort } from "./cockpit/frag";
 import { HEUTE } from "./cockpit/kennzahlen";
 import { druckeVergabeantrag } from "./vergabeantrag";
+import { loc, sprache, tr } from "./i18n";
 import { verbinde as verbindeKundenalltag } from "./kundenalltag";
 import { mitBestaetigung } from "./handy/bestaetigung";
 
 export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; bestaetigt?: "passkey" | "code" | null; quelle?: "cockpit" | "handy"; }
 
-const ROLLE: Record<string, string> = { admin: "Administration", geschaeftsleitung: "Geschäftsleitung", einkaufsleitung: "Einkaufsleitung", einkauf: "Einkauf", lesen: "Nur lesen" };
-const ART: Record<EntscheidServer["art"], string> = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" };
+const ROLLE: Record<string, string> = { admin: tr("Administration"), geschaeftsleitung: tr("Geschäftsleitung"), einkaufsleitung: tr("Einkaufsleitung"), einkauf: tr("Einkauf"), lesen: tr("Nur lesen") };
+const ART: Record<EntscheidServer["art"], string> = { freigabe: tr("Freigegeben"), verhandeln: tr("Zurück an Verhandlung"), ablehnen: tr("Abgelehnt, Neuausschreibung") };
 const KIND = { ok: "freigabe", neg: "verhandeln", rej: "ablehnen" } as const;
 
 export function verbinde({ ich, projekte, projektId, entscheide, angebote, analysen, kiAktiv }: { ich: Ich; projekte: ProjektKurz[]; projektId: string; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; kiAktiv: boolean }) {
@@ -26,8 +27,8 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
   let liste = [...entscheide];
 
   /* ---------- Freigaben aus dem Server übernehmen ---------- */
-  const zeit = (z: string) => new Date(z).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" });
-  const zeile = (e: EntscheidServer) => esc(`${zeit(e.erstellt_am)} · ${ART[e.art]} durch ${e.benutzer} (${ROLLE[e.rolle] ?? e.rolle}), Stufe ${VE.STUFE[e.stufe]}${e.art === "freigabe" && e.bieter_name ? `: ${e.bieter_name}, ${VE.chf(e.betrag ?? 0)}` : ""}${e.begruendung ? ` · „${e.begruendung}“` : ""}${e.quelle === "handy" ? " · per Handy" : ""}${e.bestaetigt ? ` · bestätigt mit ${e.bestaetigt === "passkey" ? "Passkey" : "Code"}` : ""}`);
+  const zeit = (z: string) => new Date(z).toLocaleString(loc(), { dateStyle: "short", timeStyle: "short" });
+  const zeile = (e: EntscheidServer) => esc(`${zeit(e.erstellt_am)} · ${tr("{a} durch {p} ({r})", { a: ART[e.art], p: e.benutzer, r: ROLLE[e.rolle] ?? e.rolle })}, ${tr("Stufe {s}", { s: VE.STUFE[e.stufe] })}${e.art === "freigabe" && e.bieter_name ? `: ${e.bieter_name}, ${VE.chf(e.betrag ?? 0)}` : ""}${e.begruendung ? ` · „${e.begruendung}“` : ""}${e.quelle === "handy" ? " · " + tr("per Handy") : ""}${e.bestaetigt ? " · " + tr("bestätigt mit {m}", { m: e.bestaetigt === "passkey" ? "Passkey" : tr("Code") }) : ""}`);
   function uebernehme() {
     for (const k of Object.keys(F.dec)) delete F.dec[k];
     const jeBkp: Record<string, EntscheidServer[]> = {};
@@ -35,7 +36,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
     for (const [bkp, E] of Object.entries(jeBkp)) {
       F.ran[bkp] = true;
       const fr = E.find(e => e.art === "freigabe");
-      if (fr) F.dec[bkp] = { kind: "ok", txt: esc(`${ART.freigabe} durch ${fr.benutzer} (${ROLLE[fr.rolle] ?? fr.rolle})`), log: E.map(zeile) };
+      if (fr) F.dec[bkp] = { kind: "ok", txt: esc(tr("{a} durch {p} ({r})", { a: ART.freigabe, p: fr.benutzer, r: ROLLE[fr.rolle] ?? fr.rolle })), log: E.map(zeile) };
     }
   }
   uebernehme();
@@ -43,11 +44,11 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
   const orig = V.decide;
   V.decide = async (kind: keyof typeof KIND) => {
     // Live-Demo: reine Vorführung, nichts wird gespeichert
-    if (F.auto) { orig(kind); if (F.dec[F.k]) F.dec[F.k].txt = "Demo: " + F.dec[F.k].txt; VAPP.render(); return; }
+    if (F.auto) { orig(kind); if (F.dec[F.k]) F.dec[F.k].txt = tr("Demo") + ": " + F.dec[F.k].txt; VAPP.render(); return; }
     const art = KIND[kind];
     let begruendung = "";
     if (art !== "freigabe") {
-      const b = await frage(art === "verhandeln" ? "Zurück an die Verhandlung" : "Vergabe ablehnen", "Bitte kurz begründen. Die Begründung steht im Prüfprotokoll.");
+      const b = await frage(art === "verhandeln" ? tr("Zurück an die Verhandlung") : tr("Vergabe ablehnen"), tr("Bitte kurz begründen. Die Begründung steht im Prüfprotokoll."));
       if (b === null) return;
       begruendung = b;
     }
@@ -60,7 +61,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
       liste.push(e);
       uebernehme();
       VAPP.render();
-      meldung(art === "freigabe" ? `BKP ${e.bkp} freigegeben und protokolliert` : `BKP ${e.bkp}: ${ART[art]} (protokolliert)`);
+      meldung(art === "freigabe" ? tr("BKP {k} freigegeben und protokolliert", { k: e.bkp }) : tr("BKP {k}: {a} (protokolliert)", { k: e.bkp, a: ART[art] }));
     } catch (x) { meldung((x as Error).message, "fehler"); }
   };
   // Entscheide aus der Ansicht „Freigaben“ (Handy) ins Cockpit übernehmen
@@ -80,7 +81,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
     clearTimeout(regelTimer);
     regelTimer = setTimeout(async () => {
       const S = VE.state;
-      try { await api("PUT", "/api/regelwerk", { A: S.A, B: S.B, regeln: S.regeln }); meldung("Regelwerk gespeichert und protokolliert"); }
+      try { await api("PUT", "/api/regelwerk", { A: S.A, B: S.B, regeln: S.regeln }); meldung(tr("Regelwerk gespeichert und protokolliert")); }
       catch (x) {
         meldung((x as Error).message, "fehler");
         const r = await api<{ A: number; B: number; regeln: Record<string, boolean> }>("GET", "/api/regelwerk");
@@ -100,16 +101,16 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
   const rechte = () => {
     if (!ich.rechte.regelwerk && $("#ga")) {
       view.querySelectorAll<HTMLInputElement | HTMLButtonElement>("#ga, #gb, [data-rule], #greset").forEach(el => (el.disabled = true));
-      hinweis($("#ga")!.closest(".card")!, "rw-hinweis", "Nur Geschäftsleitung und Administration können das Regelwerk ändern.");
+      hinweis($("#ga")!.closest(".card")!, "rw-hinweis", tr("Nur Geschäftsleitung und Administration können das Regelwerk ändern."));
     }
     if (!ich.rechte.importieren && view.querySelector(".drop")) {
-      view.querySelectorAll<HTMLElement>(".drop").forEach(d => { d.innerHTML = "Ihre Rolle darf keine Daten importieren."; d.classList.add("aus"); });
+      view.querySelectorAll<HTMLElement>(".drop").forEach(d => { d.innerHTML = tr("Ihre Rolle darf keine Daten importieren."); d.classList.add("aus"); });
     }
   };
   const projekt = projekte.find(p => p.id === projektId)!;
   const karte = angeboteKarte({
     ich, projektId, kiAktiv, angebote, analysen, vergeben: bkp => liste.some(e => e.bkp === bkp && e.art === "freigabe"),
-    drucken: (bkp, an) => druckeVergabeantrag(bkp, { projekt: projekt.name, analyse: an?.ergebnis, analyseQuelle: an ? (an.simuliert ? "regelbasiert" : `KI ${an.modell}`) : undefined, protokoll: liste.filter(e => e.bkp === bkp).map(zeile) })
+    drucken: (bkp, an) => druckeVergabeantrag(bkp, { projekt: projekt.name, analyse: an?.ergebnis, analyseQuelle: an ? (an.simuliert ? tr("regelbasiert") : `${tr("KI")} ${an.modell}`) : undefined, protokoll: liste.filter(e => e.bkp === bkp).map(zeile) })
   });
   const nachRender = () => { rechte(); karte.einbauen(); };
   new MutationObserver(nachRender).observe(view, { childList: true });
@@ -118,17 +119,19 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
   /* ---------- Benutzerfeld, Kennzeichnung, Verwaltung ---------- */
   const box = document.createElement("div");
   box.className = "userbox";
-  box.innerHTML = `<div><b>${esc(ich.name)}</b><small>${esc(ich.rolleText)} · ${esc(ich.mandant.name)}</small>${projektWahl(projekte, projektId)}</div><button class="btn sm" id="logout" title="Abmelden">Abmelden</button>`;
+  box.innerHTML = `<div><b>${esc(ich.name)}</b><small>${esc(ROLLE[ich.rolle] ?? ich.rolleText)} · ${esc(ich.mandant.name)}</small>${projektWahl(projekte, projektId)}</div><button class="btn sm" id="logout" title="${tr("Abmelden")}">${tr("Abmelden")}</button>`;
   $(".side .foot")!.before(box);
   $("#pwahl")?.addEventListener("change", e => oeffneProjekt((e.target as HTMLSelectElement).value));
   $("#logout")!.addEventListener("click", async () => { await api("POST", "/api/auth/logout").catch(() => undefined); location.hash = ""; location.reload(); });
   if (!ich.mandant.demo) {
     $(".pill.fk")?.remove();
-    const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
+    const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>${tr("Agenten im Simulationsmodus")}</span>`;
   }
   V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId), schnittstellenKarte(ich, projektId));
   // „Frag das Projekt“: mit KI-Zugang beantwortet Claude auf dem Server, sonst rechnet die Oberfläche selbst.
   verbindeKundenalltag(ich);
-  setzeServerFrage(kiAktiv ? frageText => api<ServerAntwort>("POST", `/api/projekte/${projektId}/frage`, { frage: frageText, heute_kw: HEUTE }) : null);
+  // Gewählte Sprache am Konto vermerken: E-Mail-Benachrichtigungen kommen in dieser Sprache
+  api("PUT", "/api/auth/sprache", { sprache: sprache() }).catch(() => undefined);
+  setzeServerFrage(kiAktiv ? frageText => api<ServerAntwort>("POST", `/api/projekte/${projektId}/frage`, { frage: frageText, heute_kw: HEUTE, sprache: sprache() }) : null);
   VAPP.render();
 }

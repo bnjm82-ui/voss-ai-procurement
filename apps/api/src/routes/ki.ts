@@ -7,6 +7,7 @@ import { protokolliere } from "../audit.js";
 import { darfEntscheiden } from "../auth/rollen.js";
 import { ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk, type PaketMitId } from "../daten.js";
 import type { Db } from "../db/index.js";
+import { sprache, t } from "../sprache.js";
 import { KiFehler, type KiErgebnis } from "../ki/dienst.js";
 import { neueFreigabe } from "../push.js";
 
@@ -151,11 +152,11 @@ export async function kiRouten(app: FastifyInstance) {
   app.post("/projekte/:pid/frage", async req => {
     const b = erfordere(req, "daten.lesen");
     const { pid } = z.object({ pid: z.uuid() }).parse(req.params);
-    const { frage, heute_kw } = z.object({ frage: z.string().trim().min(2).max(500), heute_kw: z.number().int().min(1).max(53).optional() }).parse(req.body);
+    const { frage, heute_kw, sprache: sp } = z.object({ frage: z.string().trim().min(2).max(500), heute_kw: z.number().int().min(1).max(53).optional(), sprache: z.enum(["de", "fr", "it", "en"]).optional() }).parse(req.body);
     if (!ki.aktiv) throw new Fehler(503, "Für freie Fragen ist kein KI-Zugang eingerichtet.");
     await pruefeBudget(db, b.mandant_id);
     const kontext = await projektKontext(db, b.mandant_id, pid, heute_kw);
-    const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: null, benutzer: b.id, art: "frage" }, () => ki.frageProjekt(frage, kontext));
+    const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: null, benutzer: b.id, art: "frage" }, () => ki.frageProjekt(frage, kontext, sp ?? sprache(req.headers["accept-language"])));
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.frage", objekt: "Frag das Projekt", details: { frage: frage.slice(0, 200), ki: erg.modell, kosten_usd: Math.round(erg.kostenUsd * 10000) / 10000 } }));
     const bekannt = new Set(kontext.pakete.map(p => p.bkp));
     return { ...erg.daten, sicherheit: Math.max(0, Math.min(100, Math.round(erg.daten.sicherheit))), quellen: erg.daten.quellen.map(q => ({ ...q, bkp: q.bkp && bekannt.has(q.bkp) ? q.bkp : null })), modell: erg.modell, simuliert: erg.simuliert };
@@ -216,6 +217,7 @@ export async function kiRouten(app: FastifyInstance) {
   app.post("/projekte/:pid/pakete/:bkp/analyse", async req => {
     const b = erfordere(req, "daten.importieren");
     const { pid, bkp } = Params.parse(req.params);
+    const sp = z.object({ sprache: z.enum(["de", "fr", "it", "en"]).optional() }).optional().parse(req.body ?? undefined)?.sprache ?? sprache(req.headers["accept-language"]);
     const p = await ladePaket(db, b.mandant_id, pid, bkp);
     if (!p) throw new Fehler(404, "Paket nicht gefunden");
     await pruefeBudget(db, b.mandant_id);
@@ -223,7 +225,7 @@ export async function kiRouten(app: FastifyInstance) {
     if (!m.bid.length) throw new Fehler(400, "Für dieses Paket liegen keine Angebote vor");
     const f = freigabestufe(p, rw);
     const info = Object.fromEntries(m.bid.map(x => [x.name, `${x.b.ort || "Ort unbekannt"}, Bewertung ${x.b.rating}/5, ${x.b.praeq ? "präqualifiziert" : "nicht präqualifiziert"}${x.b.neu ? ", neuer Lieferant" : ""}`]));
-    const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: p.id, benutzer: b.id, art: "analyse" }, () => ki.analysiere(m, { stufe: STUFE[f.l], regeln: f.f, bieterInfo: info }));
+    const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: p.id, benutzer: b.id, art: "analyse" }, () => ki.analysiere(m, { stufe: STUFE[f.l], regeln: f.f, bieterInfo: info, sprache: sp }));
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.analyse", objekt: `BKP ${bkp}`, details: { empfehlung: erg.daten.empfehlung.bieter, quelle: m.quelle, ki: erg.simuliert ? "regelbasiert" : erg.modell, kosten_usd: Math.round(erg.kostenUsd * 10000) / 10000 } }));
     // Empfehlung liegt vor: wer auf dieser Stufe entscheiden darf, bekommt eine Push-Mitteilung (läuft im Hintergrund)
     const vergeben = (await db.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length > 0;
@@ -234,8 +236,8 @@ export async function kiRouten(app: FastifyInstance) {
       const rollen = (["einkauf", "einkaufsleitung", "geschaeftsleitung"] as const).filter(r => darfEntscheiden(r, f.l)).slice(0, 1);
       const an = await app.mail.empfaenger(b.mandant_id, [...rollen], b.id);
       const [pr] = await db.query<{ name: string }>("SELECT name FROM projekt WHERE id = $1", [pid]);
-      await app.mail.melde(b.mandant_id, an, "freigabe.wartet", `Freigabe wartet: BKP ${bkp} ${p.n} (Stufe ${STUFE[f.l]})`,
-        e => `Guten Tag ${e.name}\n\n${pr?.name ?? "Projekt"}: Für BKP ${bkp} ${p.n} liegt die Analyse vor.\nEmpfehlung: ${erg.daten.empfehlung.bieter}\nFreigabestufe ${STUFE[f.l]}${f.f.length ? `, ausgelöste Regeln: ${f.f.join(", ")}` : ""}.\n\nBitte im Cockpit prüfen und entscheiden.${app.mail.appUrl ? `\n${app.mail.appUrl}` : ""}`);
+      await app.mail.melde(b.mandant_id, an, "freigabe.wartet", e => t(e.sprache, "Freigabe wartet: BKP {k} {n} (Stufe {s})", { k: bkp, n: p.n, s: STUFE[f.l] }),
+        e => `${t(e.sprache, "Guten Tag {n}", { n: e.name })}\n\n${t(e.sprache, "{p}: Für BKP {k} {n} liegt die Analyse vor.", { p: pr?.name ?? t(e.sprache, "Projekt"), k: bkp, n: p.n })}\n${t(e.sprache, "Empfehlung")}: ${erg.daten.empfehlung.bieter}\n${t(e.sprache, "Freigabestufe {s}", { s: STUFE[f.l] })}${f.f.length ? `, ${t(e.sprache, "ausgelöste Regeln")}: ${f.f.join(", ")}` : ""}.\n\n${t(e.sprache, "Bitte im Cockpit prüfen und entscheiden.")}${app.mail.appUrl ? `\n${app.mail.appUrl}` : ""}`);
     } catch (e) { req.log.warn({ err: e }, "Benachrichtigung fehlgeschlagen"); }
     return { bkp, ergebnis: erg.daten, modell: erg.modell, simuliert: erg.simuliert, erstellt_am: new Date().toISOString(), quelle: m.quelle };
   });

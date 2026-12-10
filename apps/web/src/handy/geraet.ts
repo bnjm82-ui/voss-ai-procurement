@@ -1,6 +1,7 @@
 /** Einstellungen auf diesem Gerät: Passkey einrichten und Push-Mitteilungen ein- oder ausschalten (Serverbetrieb). */
 import { browserSupportsWebAuthn, startRegistration, type PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/browser";
 import { api } from "../api";
+import { tr } from "../i18n";
 import { esc } from "../ui";
 
 export const geraeteName = () => {
@@ -16,8 +17,8 @@ export function passwortAbfrage(titel: string, text: string): Promise<string | n
     const box = document.createElement("div");
     box.className = "modal hb-sheet";
     box.innerHTML = `<form class="card" role="dialog" aria-modal="true" aria-labelledby="hpt"><h3 id="hpt">${esc(titel)}</h3><p class="sub">${esc(text)}</p>
-      <label class="hb-code">Passwort<input type="password" name="pw" autocomplete="current-password" required maxlength="200"></label>
-      <button class="btn pri hb-gross">Weiter</button><button type="button" class="btn hb-gross hb-ab" data-x>Abbrechen</button></form>`;
+      <label class="hb-code">${tr("Passwort")}<input type="password" name="pw" autocomplete="current-password" required maxlength="200"></label>
+      <button class="btn pri hb-gross">${tr("Weiter")}</button><button type="button" class="btn hb-gross hb-ab" data-x>${tr("Abbrechen")}</button></form>`;
     document.body.appendChild(box);
     const zu = (v: string | null) => { box.remove(); resolve(v); };
     box.querySelector("form")!.addEventListener("submit", e => { e.preventDefault(); zu(box.querySelector<HTMLInputElement>("[name=pw]")!.value); });
@@ -33,7 +34,7 @@ export const passkeysMoeglich = () => browserSupportsWebAuthn() && window.isSecu
 
 /** Richtet auf diesem Gerät einen Passkey ein. Liefert false bei Abbruch. */
 export async function passkeyEinrichten(): Promise<boolean> {
-  const pw = await passwortAbfrage("Passkey einrichten", "Zur Sicherheit zuerst Ihr Passwort. Danach fragt das Gerät nach Face ID, Fingerabdruck oder Geräte-PIN.");
+  const pw = await passwortAbfrage(tr("Passkey einrichten"), tr("Zur Sicherheit zuerst Ihr Passwort. Danach fragt das Gerät nach Face ID, Fingerabdruck oder Geräte-PIN."));
   if (pw === null) return false;
   const o = await api<PublicKeyCredentialCreationOptionsJSON>("POST", "/api/passkeys/optionen", { passwort: pw });
   const antwort = await startRegistration({ optionsJSON: o });
@@ -42,10 +43,10 @@ export async function passkeyEinrichten(): Promise<boolean> {
 }
 
 export async function passkeyEntfernen(id: string): Promise<boolean> {
-  const pw = await passwortAbfrage("Passkey entfernen", "Danach gelten Entscheide auf diesem Konto ohne Passkey-Bestätigung (ausser mit Code aus der Authenticator-App).");
+  const pw = await passwortAbfrage(tr("Passkey entfernen"), tr("Danach gelten Entscheide auf diesem Konto ohne Passkey-Bestätigung (ausser mit Code aus der Authenticator-App)."));
   if (pw === null) return false;
   const r = await fetch(`/api/passkeys/${id}`, { method: "DELETE", credentials: "same-origin", headers: { "content-type": "application/json", "x-voss": "1" }, body: JSON.stringify({ passwort: pw }) });
-  if (!r.ok) throw new Error((await r.json().catch(() => null))?.fehler ?? `Fehler ${r.status}`);
+  if (!r.ok) throw new Error((await r.json().catch(() => null))?.fehler ?? tr("Fehler {n}", { n: r.status }));
   return true;
 }
 

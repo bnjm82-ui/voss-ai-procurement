@@ -3,14 +3,12 @@
  * installiere() läuft nach views.js und vor app.js (Navigation), verbinde() nach der Anmeldung.
  */
 import type { Ich } from "../api";
+import { tr } from "../i18n";
 import { einrichtungHinweis, einrichtungView } from "./einrichtung";
 import { hilfeView, statusView, supportView } from "./hilfe";
 import { starteTour, tourHinweis } from "./tour";
 
-const TEXTE: Record<string, Record<string, string>> = {
-  de: { nav_hilfe: "Hilfe & Support" },
-  en: { nav_hilfe: "Help & support" }
-};
+const TEXTE: Record<string, string> = { nav_hilfe: "Hilfe & Support" };
 const SYMBOL = '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.4-2.6 4"/><path d="M12 17.3h.01"/>';
 
 export function installiere() {
@@ -21,7 +19,7 @@ export function installiere() {
   if (!V.NAV.some((n: string[]) => n[0] === "hilfe")) V.NAV.push(["hilfe", "nav_hilfe"]);
   // Fehlende Übersetzungen ergänzen, vorhandene (z. B. aus einer Sprachdatei) haben Vorrang
   const t0 = I.t.bind(I);
-  I.t = (k: string) => { const r = t0(k); return r === k ? (TEXTE[I.lang]?.[k] ?? TEXTE.de![k] ?? r) : r; };
+  I.t = (k: string) => { const r = t0(k); return r === k && TEXTE[k] ? tr(TEXTE[k]!) : r; };
   const ico0 = V.ico;
   V.ico = (k: string) => k === "hilfe" ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SYMBOL}</svg>` : ico0(k);
   // Zuletzt geöffnete Ansicht merken (geht auf Wunsch mit der Support-Anfrage mit)

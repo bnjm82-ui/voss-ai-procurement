@@ -1,12 +1,13 @@
 /* Voss AI Cockpit: Gebäudemodell (IFC-Ableitung, fiktive Beispielplanung). Geometrie aus Prototyp v1, Zeichnungen v2 mit Massketten und Details. */
 (function(){
+const tr=(s,p)=>window.VT(s,p),trx=s=>typeof s==="string"?window.VTX(s):s,DZ=()=>window.VDEZ();
 const M={L:44,D:16.3,H:3.4,sl:0.3,nF:3,c1:19.8,c2:24.2};
 const BAYS=[0,6.6,13.2,24.2,30.8,37.4];
 const EG={N:["whg","cowork","cowork","whg","whg","whg"],S:["technik","velo","wasch","lobby","lounge","lounge"]};
-const RN={whg:"Apartment",cowork:"Co-Working",technik:"Technik",velo:"Velo / Lager",wasch:"Waschsalon",lobby:"Eingang / Lobby",lounge:"Lounge"};
-const FN=["EG","1.OG","2.OG"];
+const RN={whg:tr("Apartment"),cowork:tr("Co-Working"),technik:tr("Technik"),velo:tr("Velo / Lager"),wasch:tr("Waschsalon"),lobby:tr("Eingang / Lobby"),lounge:tr("Lounge")};
+const FN=[tr("EG"),tr("1.OG"),tr("2.OG")];
 const COL={bestand:"#b3ada2","271":"#ff6a13","221":"#2f6fde","273":"#8a5a2b","281":"#f2e3c6","282":"#bfe6e2","251":"#0b7a75","258":"#7a3e9d","90":"#5b7894","283":"#d9d2f0","228":"#c0392b","224":"#4b5563","222":"#9aa5b1","211":"#b9b2a6"};
-const LBL={"271":"Gipser, Trennwände","221":"Fenster","273":"Türen, Einbauschränke","281":"Bodenbeläge","282":"Wandbeläge Bad","251":"Sanitärapparate","258":"Küchen","90":"Möbel","283":"Akustikdecke Korridor","228":"Sonnenschutz"};
+const LBL={"271":tr("Gipser, Trennwände"),"221":tr("Fenster"),"273":tr("Türen, Einbauschränke"),"281":tr("Bodenbeläge"),"282":tr("Wandbeläge Bad"),"251":tr("Sanitärapparate"),"258":tr("Küchen"),"90":tr("Möbel"),"283":tr("Akustikdecke Korridor"),"228":tr("Sonnenschutz")};
 const mir=r=>Object.assign({},r,{y1:M.D-r.y2,y2:M.D-r.y1,op:r.op&&r.axis==="y"?r.op.map(o=>({...o,a:M.D-o.b,b:M.D-o.a})):r.op});
 const rect=(x1,y1,x2,y2,k,axis,op)=>({x1,y1,x2,y2,k,axis:axis||(x2-x1>=y2-y1?"x":"y"),op:op||[]});
 
@@ -50,7 +51,7 @@ const st={hl:null,floor:1,col:true,sel:null,view:"sued",det:"boden",detVar:"wohn
 const f2=v=>v.toFixed(2);
 const fm=v=>(Math.round(v*100)/100).toFixed(2);           // Meter, 2 Dezimalen (CH-Planformat)
 const fmm=v=>String(Math.round(v));                       // Millimeter
-const T=(x,y,t,cls,extra)=>`<text x="${f2(x)}" y="${f2(y)}" class="${cls||"t2"}" ${extra||""}>${t}</text>`;
+const T=(x,y,t,cls,extra)=>`<text x="${f2(x)}" y="${f2(y)}" class="${cls||"t2"}" ${extra||""}>${trx(t)}</text>`;
 const L=(x1,y1,x2,y2,cls)=>`<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" class="${cls||"ln"}"/>`;
 const Rr=(x,y,w,h,fill,extra)=>`<rect x="${f2(x)}" y="${f2(y)}" width="${f2(Math.max(0,w))}" height="${f2(Math.max(0,h))}" fill="${fill}" ${extra||""}/>`;
 // Masskette horizontal: Punkte xs auf Höhe y; ext = Länge Hilfslinie Richtung Objekt (Vorzeichen!)
@@ -77,7 +78,7 @@ const DEFS=`<defs>
 <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="var(--d-ink)"/></marker>
 </defs>`;
 const C=k=>st.col&&COL[k]&&(!st.hl||st.hl===k)?COL[k]:null;
-function titel(x,y,w,ts,titel,mass,nr){return `<g class="tb"><rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(ts*3.4)}" class="tbr"/>`+T(x+ts*0.6,y+ts*1.35,titel,"tt",`style="font-size:${ts*1.05}px"`)+T(x+ts*0.6,y+ts*2.7,`Massstab ${mass} · Plan-Nr. ${nr} · Fiktive Beispielplanung, nicht für Ausführung`,"t3",`style="font-size:${ts*0.62}px"`)+`</g>`}
+function titel(x,y,w,ts,titel,mass,nr){return `<g class="tb"><rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(ts*3.4)}" class="tbr"/>`+T(x+ts*0.6,y+ts*1.35,titel,"tt",`style="font-size:${ts*1.05}px"`)+T(x+ts*0.6,y+ts*2.7,tr("Massstab {m} · Plan-Nr. {nr} · Fiktive Beispielplanung, nicht für Ausführung",{m:mass,nr}),"t3",`style="font-size:${ts*0.62}px"`)+`</g>`}
 function nordpfeil(x,y,r){return `<g class="np"><circle cx="${x}" cy="${y}" r="${r}" fill="none" class="ln"/><path d="M${x},${y-r*0.95} L${x+r*0.38},${y+r*0.6} L${x},${y+r*0.3} L${x-r*0.38},${y+r*0.6}z" fill="var(--d-ink)"/><text x="${x}" y="${y-r*1.2}" class="t1" text-anchor="middle" style="font-size:${r*0.8}px">N</text></g>`}
 function massstab(x,y,len,ts){let s="";for(let i=0;i<len;i++)s+=Rr(x+i,y,1,ts*0.35,i%2?"var(--d-paper)":"var(--d-ink)",'stroke="var(--d-ink)" stroke-width="0.03"');[0,len/2,len].forEach(v=>{s+=T(x+v,y+ts*1.1,v+" m","t3",`text-anchor="middle" style="font-size:${ts*0.6}px"`)});return s}
 
@@ -103,7 +104,7 @@ function planSVG(f){const W=walls(f),F=fixtures(f),R=rooms(f);let s=DEFS;
     if(ax){const yb=w.y1<8?w.y1:w.y2,dir=w.y1<8?-1:1;s+=`<line x1="${o.a}" y1="${yb}" x2="${o.a}" y2="${f2(yb+dir*Ln)}" stroke="${dc}" stroke-width="0.05"/><path d="M${o.a},${f2(yb+dir*Ln)} A${f2(Ln)},${f2(Ln)} 0 0 ${dir<0?1:0} ${o.b},${yb}" fill="none" stroke="${dc}" stroke-width="0.025"/>`}
     else{const xb=w.x2;s+=`<line x1="${xb}" y1="${o.a}" x2="${f2(xb+Ln)}" y2="${o.a}" stroke="${dc}" stroke-width="0.05"/><path d="M${f2(xb+Ln)},${o.a} A${f2(Ln)},${f2(Ln)} 0 0 1 ${xb},${o.b}" fill="none" stroke="${dc}" stroke-width="0.025"/>`}}});
   seg(p,a1)});
- R.forEach(r=>{if(r.t==="whg"){const cx=r.x0+4.5,cy=r.b==="N"?4.0:12.0;s+=T(cx,cy,r.id,"t1",'text-anchor="middle"')+T(cx,cy+0.55,nf(r).toFixed(1).replace(".",",")+" m²","t2",'text-anchor="middle"')}
+ R.forEach(r=>{if(r.t==="whg"){const cx=r.x0+4.5,cy=r.b==="N"?4.0:12.0;s+=T(cx,cy,r.id,"t1",'text-anchor="middle"')+T(cx,cy+0.55,nf(r).toFixed(1).replace(".",DZ())+" m²","t2",'text-anchor="middle"')}
   else s+=T(r.x0+3.3,r.b==="N"?3.8:12.4,RN[r.t],"t1",'text-anchor="middle"')});
  s+=T(10,8.3,"Korridor","t2",'text-anchor="middle"')+T(34,8.3,"Korridor","t2",'text-anchor="middle"');
  // Schnittlinie A-A
@@ -120,7 +121,7 @@ function planSVG(f){const W=walls(f),F=fixtures(f),R=rooms(f);let s=DEFS;
  [0,6.6,13.2,19.8,24.2,30.8,37.4,M.L].forEach((x,i)=>{s+=`<circle cx="${x}" cy="-4.9" r="0.42" class="ax"/>`+T(x,-4.77,i+1,"t2",'text-anchor="middle" style="font-size:0.38px"')+L(x,-4.48,x,-4.1,"dx")});
  const oS=[0];BAYS.forEach((x0,i)=>{if(f===0&&i===3)oS.push(x0+1.0,x0+3.0,x0+4.1,x0+5.7);else oS.push(x0+0.9,x0+2.5,x0+4.1,x0+5.7)});oS.push(M.L);s+=dimH(oS,M.D+1.4,ts,fm,-1.4);
  s+=nordpfeil(M.L+3.2,-3.6,0.9)+massstab(M.L-11,M.D+3.4,10,ts*1.3);
- s+=titel(-5.6,M.D+2.9,24,0.55,`Grundriss ${FN[f]} · ${f?"14 Apartments":"Lobby, Co-Working, 6 Apartments"}`,"1:100","A-"+(100+f));
+ s+=titel(-5.6,M.D+2.9,24,0.55,tr("Grundriss {g} · {i}",{g:FN[f],i:f?tr("14 Apartments"):tr("Lobby, Co-Working, 6 Apartments")}),"1:100","A-"+(100+f));
  return s}
 function planVB(){return "-6 -6.2 "+(M.L+11)+" "+(M.D+14.5)}
 
@@ -140,7 +141,7 @@ function sectionSVG(){const H=M.H,top=3*H;let s=DEFS;const Z=z=>top+1.6-z,ts=0.3
   s+=R(7.275,z0+2.1,7.425,z0+H-M.sl,C("271")||"var(--d-ink)")+R(8.875,z0+0.095,9.025,z0+H-M.sl,C("271")||"var(--d-ink)");
   s+=R(7.275,z0+0.095,7.425,z0+2.1,"none",'stroke="var(--d-ink2)" stroke-width="0.02" stroke-dasharray="0.1 0.06"');
   s+=R(7.425,z0+2.55,8.875,z0+2.6,C("283")||"#bdb6d6")+R(7.7,z0+2.7,8.6,z0+2.95,C("244")||"#c9c3b9",'rx="0.05"');
-  s+=T(3.8,Z(z0+1.6),f?`Apartment ${f}.01`:"Co-Working","t1",'text-anchor="middle"')+T(12.4,Z(z0+1.6),f?`Apartment ${f}.08`:"Technik","t1",'text-anchor="middle"')+T(8.15,Z(z0+1.5),"Korr.","t2",'text-anchor="middle"');
+  s+=T(3.8,Z(z0+1.6),f?tr("Apartment {id}",{id:f+".01"}):"Co-Working","t1",'text-anchor="middle"')+T(12.4,Z(z0+1.6),f?tr("Apartment {id}",{id:f+".08"}):"Technik","t1",'text-anchor="middle"')+T(8.15,Z(z0+1.5),"Korr.","t2",'text-anchor="middle"');
   s+=T(3.8,Z(z0+1.15),"lichte Höhe 3.01 m","t3",'text-anchor="middle"');
   s+=kote(M.D+2.0,Z(z0),z0,ts);
 }
@@ -190,7 +191,7 @@ function elevSVG(side){const H=M.H,top=3*H;let s=DEFS;const len=side==="sued"||s
  s+=dimV([0,0.9,2.5,H,H+0.9,H+2.5,2*H,2*H+0.9,2*H+2.5,top,top+0.96].map(Z),-1.0,ts,fm,1.0);
  s+=dimV([0,top+0.96].map(Z),-2.2,ts);
  [0,H,2*H,top+0.96].forEach(z=>{s+=kote(len+1.6,Z(z),z,ts)});
- const nm={sued:"Ansicht Süd",nord:"Ansicht Nord",ost:"Ansicht Ost",west:"Ansicht West"}[side];
+ const nm=tr({sued:"Ansicht Süd",nord:"Ansicht Nord",ost:"Ansicht Ost",west:"Ansicht West"}[side]);
  s+=titel(-4.4,Z(-3.8),Math.min(24,len+5),0.55,nm,"1:100","F-30"+["sued","nord","ost","west"].indexOf(side));
  return s}
 function elevVB(side){const len=side==="sued"||side==="nord"?M.L:M.D;return `-4.8 -0.6 ${len+10} ${3*M.H+8.4}`}
@@ -207,12 +208,12 @@ function detBoden(){const Ls=BODEN[st.detVar];let s=DEFS;const W=640,x0=0,ts=26;
  Ls.forEach((l,i)=>{const h=l[0];s+=`<rect x="${l[1]==="Bestand"||l[1]==="285"?-120:10}" y="${z}" width="${l[1]==="Bestand"||l[1]==="285"?W+120:W-10}" height="${h}" fill="${l[3]}" stroke="var(--d-ink)" stroke-width="${h<4?0.6:1.2}" class="layer" data-bkp="${l[1]}"/>`;
   const ly=z+h/2,lx=W+60,ty=40+i*(tot+120)/Ls.length;
   s+=`<path d="M${W-40},${f2(ly)} L${W+40},${f2(ly)} L${lx+60},${f2(ty)} L${lx+90},${f2(ty)}" fill="none" class="ld"/>`+`<circle cx="${W-40}" cy="${f2(ly)}" r="4" fill="var(--d-ink)"/>`;
-  s+=T(lx+100,ty+8,`<tspan class="bk">${l[1]==="Bestand"?"Bestand":"BKP "+l[1]}</tspan>  ${l[2]}`,"tdet");
+  s+=T(lx+100,ty+8,`<tspan class="bk">${l[1]==="Bestand"?tr("Bestand"):tr("BKP {k}",{k:l[1]})}</tspan>  ${tr(l[2])}`,"tdet");
   z+=h;pts.push(z)});
  s+=dimV(pts,-170,ts*0.75,fmm,0)+dimV([0,tot],-225,ts*0.85,fmm,0);
  s+=kote(W-200,0,0,ts*0.8).replace("±0.00","OK FB ±0.00 (Bezug Geschoss)");
  s+=T(10,-40,st.detVar==="bad"?"Bodenaufbau Bad (Nasszelle)":"Bodenaufbau Wohnen / Korridor","tt",'style="font-size:34px"');
- s+=T(10,-8,`Aufbau über Rohdecke: ${Ls.filter(l=>l[1]!=="Bestand"&&l[1]!=="285"&&l[0]>1).reduce((a,l)=>a+l[0],0)} mm · Trittschall: erhöhte Anforderungen SIA 181 (Ziel)`,"t3",'style="font-size:19px"');
+ s+=T(10,-8,tr("Aufbau über Rohdecke: {mm} mm · Trittschall: erhöhte Anforderungen SIA 181 (Ziel)",{mm:Ls.filter(l=>l[1]!=="Bestand"&&l[1]!=="285"&&l[0]>1).reduce((a,l)=>a+l[0],0)}),"t3",'style="font-size:19px"');
  s+=titel(-240,tot+90,1000,34,"Detail Bodenaufbau","1:5","D-501");
  return s}
 function detBodenVB(){const tot=BODEN[st.detVar].reduce((a,l)=>a+l[0],0);return `-260 -240 1720 ${tot+460}`}
@@ -245,7 +246,7 @@ function detFassade(){let s=DEFS;const ts=40;const W=400;const Z=z=>3300-z;
  // Beschriftung
  const lab=[[60,2650,"228","Lamellenstoren 90 mm, motorisiert, Führungsschiene"],[100,2400,"221","Holz-Metall-Fenster, 3-fach-Isolierglas, Uw ≤ 0,9 W/m²K"],[fx-3,1050,"221","Anschluss aussen: Kompriband (schlagregendicht)"],[fx+fd+3,1150,"221","Anschluss innen: Dampfbremsband (luftdicht)"],[-60,850,"222","Fensterbank aussen Aluminium, Gefälle ≥ 3 %"],[300,912,"273","Fensterbank innen Holz, 25 mm"],[100,400,"Bestand","Brüstung Bestand: Putz 20 / MW 160 / Beton 200 / Putz 20"],[700,45,"281","Bodenaufbau 95 mm (siehe D-501)"]];
  {let prev=-1e9;const tx=1000;lab.slice().sort((a,b)=>b[1]-a[1]).forEach(l=>{const py=Z(l[1]);const ty=Math.max(prev+150,py);prev=ty;
-  s+=`<path d="M${l[0]},${f2(py)} L${tx-140},${f2(py)} L${tx-60},${f2(ty)} L${tx-20},${f2(ty)}" fill="none" class="ld"/><circle cx="${l[0]}" cy="${f2(py)}" r="9" fill="var(--d-ink)"/>`+T(tx,ty+14,`<tspan class="bk">${l[2]==="Bestand"?"Bestand":"BKP "+l[2]}</tspan>  ${l[3]}`,"tdet",'style="font-size:42px"')})}
+  s+=`<path d="M${l[0]},${f2(py)} L${tx-140},${f2(py)} L${tx-60},${f2(ty)} L${tx-20},${f2(ty)}" fill="none" class="ld"/><circle cx="${l[0]}" cy="${f2(py)}" r="9" fill="var(--d-ink)"/>`+T(tx,ty+14,`<tspan class="bk">${l[2]==="Bestand"?tr("Bestand"):tr("BKP {k}",{k:l[2]})}</tspan>  ${tr(l[3])}`,"tdet",'style="font-size:42px"')})}
  // Massketten
  s+=dimV([-405,0,900,2500,2780,3005].map(Z),-280,ts,fmm,0)+dimV([0,3005].map(Z),-420,ts,fmm,0);
  s+=dimH([0,20,180,380,400],Z(-520),ts,fmm,0);

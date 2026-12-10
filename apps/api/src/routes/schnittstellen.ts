@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere } from "../audit.js";
+import { t, type Sprache } from "../sprache.js";
 import { abacusCsv, ErpEinstellungen, sapCsv, sapIdocXml, type Bestellung } from "../schnittstellen/erp.js";
 import { simapDemo, type Ausschreibung } from "../schnittstellen/simap.js";
 
@@ -86,8 +87,10 @@ export async function schnittstellenRouten(app: FastifyInstance) {
 
   app.post("/mail/test", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async req => {
     const b = erfordere(req, "benutzer.verwalten");
-    await app.mail.melde(b.mandant_id, [{ email: b.email, name: b.name }], "test", "Voss AI Procurement: Test-Nachricht",
-      () => `Guten Tag ${b.name}\n\nDiese Test-Nachricht bestätigt, dass Benachrichtigungen aus Voss AI Procurement ankommen.`);
+    const [ich0] = await db.query<{ sprache: Sprache }>("SELECT sprache FROM benutzer WHERE id = $1", [b.id]);
+    const s = ich0?.sprache ?? "de";
+    await app.mail.melde(b.mandant_id, [{ email: b.email, name: b.name, sprache: s }], "test", `Voss AI Procurement: ${t(s, "Test-Nachricht")}`,
+      () => `${t(s, "Guten Tag {n}", { n: b.name })}\n\n${t(s, "Diese Test-Nachricht bestätigt, dass Benachrichtigungen aus Voss AI Procurement ankommen.")}`);
     const [z0] = await db.query<{ status: string }>("SELECT status FROM mail_ausgang WHERE mandant_id = $1 AND anlass = 'test' ORDER BY erstellt_am DESC LIMIT 1", [b.mandant_id]);
     return { status: z0?.status ?? "demo", server: app.mail.versand.aktiv };
   });

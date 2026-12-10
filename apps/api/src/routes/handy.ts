@@ -15,6 +15,7 @@ import { pruefePasswort } from "../auth/passwort.js";
 import { darfEntscheiden, wer } from "../auth/rollen.js";
 import { ladeBieter, ladeLv, ladePakete, ladeRegelwerk } from "../daten.js";
 import { benachrichtige } from "../push.js";
+import { t } from "../sprache.js";
 import { ladeAngebote } from "./ki.js";
 
 /** Push-Dienste der grossen Browser; andere Ziele lehnt der Server ab (kein Weiterleiten an interne Adressen) */
@@ -129,7 +130,7 @@ export async function handyRouten(app: FastifyInstance) {
 
   app.post("/push/test", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async req => {
     const b = erfordere(req);
-    const n = await benachrichtige(db, app.push, { mandantId: b.mandant_id, fuer: x => x.id === b.id, nachricht: { titel: "Voss AI: Mitteilungen aktiv", text: "So erfahren Sie sofort, wenn eine Freigabe auf Sie wartet.", url: "#/freigaben", tag: "test" } });
+    const n = await benachrichtige(db, app.push, { mandantId: b.mandant_id, fuer: x => x.id === b.id, nachricht: s => ({ titel: t(s, "Voss AI: Mitteilungen aktiv"), text: t(s, "So erfahren Sie sofort, wenn eine Freigabe auf Sie wartet."), url: "#/freigaben", tag: "test" }) });
     return { gesendet: n };
   });
 }

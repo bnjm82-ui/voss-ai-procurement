@@ -8,6 +8,7 @@
  */
 import type { Db } from "../db/index.js";
 import type { Rolle } from "../auth/rollen.js";
+import { t, type Sprache } from "../sprache.js";
 
 export interface MailVersand {
   /** true, wenn ein Mailserver eingerichtet ist */
@@ -33,7 +34,7 @@ export async function smtpAusUmgebung(env: NodeJS.ProcessEnv = process.env): Pro
   return { aktiv: true, absender, sende: async (an, betreff, text) => { await transport.sendMail({ from: absender, to: an, subject: betreff, text }); } };
 }
 
-export interface Empfaenger { email: string; name: string; }
+export interface Empfaenger { email: string; name: string; sprache: Sprache; }
 
 export class Benachrichtigung {
   private offen = new Set<Promise<void>>();
@@ -42,23 +43,23 @@ export class Benachrichtigung {
   /** Personen im Mandanten mit einer der Rollen, die Benachrichtigungen wollen (ohne die auslösende Person) */
   async empfaenger(mandantId: string, rollen: Rolle[], ausser?: string): Promise<Empfaenger[]> {
     return this.db.query<Empfaenger>(
-      "SELECT email, name FROM benutzer WHERE mandant_id = $1 AND aktiv AND mail_benachrichtigung AND rolle = ANY($2) AND id <> coalesce($3::uuid, '00000000-0000-0000-0000-000000000000') ORDER BY email",
+      "SELECT email, name, sprache FROM benutzer WHERE mandant_id = $1 AND aktiv AND mail_benachrichtigung AND rolle = ANY($2) AND id <> coalesce($3::uuid, '00000000-0000-0000-0000-000000000000') ORDER BY email",
       [mandantId, rollen, ausser ?? null]);
   }
 
   /** Legt die Mails im Postausgang an und verschickt sie im Hintergrund (blockiert die Anfrage nicht) */
-  async melde(mandantId: string, an: Empfaenger[], anlass: string, betreff: string, text: (e: Empfaenger) => string): Promise<number> {
+  async melde(mandantId: string, an: Empfaenger[], anlass: string, betreff: string | ((e: Empfaenger) => string), text: (e: Empfaenger) => string): Promise<number> {
     if (!an.length) return 0;
     const [m] = await this.db.query<{ demo: boolean }>("SELECT demo FROM mandant WHERE id = $1", [mandantId]);
     const echt = this.versand.aktiv && !m?.demo;
-    const fuss = `\n\n--\nVoss AI Procurement${this.appUrl ? ` · ${this.appUrl}` : ""}\nSie erhalten diese Nachricht, weil Benachrichtigungen in Ihrem Konto eingeschaltet sind. Abschalten: Verwaltung → Schnittstellen → E-Mail.`;
+    const fuss = (s: Sprache) => `\n\n--\nVoss AI Procurement${this.appUrl ? ` · ${this.appUrl}` : ""}\n${t(s, "Sie erhalten diese Nachricht, weil Benachrichtigungen in Ihrem Konto eingeschaltet sind. Abschalten: Verwaltung → Schnittstellen → E-Mail.")}`;
     for (const e of an) {
-      const inhalt = text(e) + fuss;
+      const inhalt = text(e) + fuss(e.sprache), titel = typeof betreff === "string" ? betreff : betreff(e);
       const [z] = await this.db.query<{ id: string }>(
         "INSERT INTO mail_ausgang (mandant_id, an, betreff, text, anlass, status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-        [mandantId, e.email, betreff, inhalt, anlass, echt ? "wartet" : "demo"]);
+        [mandantId, e.email, titel, inhalt, anlass, echt ? "wartet" : "demo"]);
       if (!echt) continue;
-      const p = this.versand.sende(e.email, betreff, inhalt)
+      const p = this.versand.sende(e.email, titel, inhalt)
         .then(() => this.db.query("UPDATE mail_ausgang SET status = 'versendet' WHERE id = $1", [z!.id]))
         .catch(err => this.db.query("UPDATE mail_ausgang SET status = 'fehler', fehler = $2 WHERE id = $1", [z!.id, String((err as Error)?.message ?? err).slice(0, 500)]))
         .then(() => undefined, () => undefined);

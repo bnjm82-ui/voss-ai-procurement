@@ -5,6 +5,7 @@
  */
 import { startAuthentication, type PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { ApiFehler } from "../api";
+import { tr, trText } from "../i18n";
 import { esc } from "../ui";
 
 export type Verfahren = "passkey" | "code";
@@ -25,11 +26,11 @@ export function bestaetigungsFenster(o: { titel: string; text: string; anforderu
       <div class="hb-bio">${FINGER}</div>
       <h3 id="hbt">${esc(o.titel)}</h3><p class="sub">${esc(o.text)}</p>
       ${o.fehler ? `<p class="hb-fehler" role="alert">${esc(o.fehler)}</p>` : ""}
-      ${pk ? `<button type="button" class="btn pri hb-gross" data-pk>${o.demo ? "Mit Face ID / Fingerabdruck bestätigen" : "Mit Passkey bestätigen"}</button>` : ""}
-      ${pk && code ? `<div class="hb-oder"><span>oder</span></div>` : ""}
-      ${code ? `<label class="hb-code">Code aus der Authenticator-App<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" ${pk ? "" : "required"}></label><button class="btn ${pk ? "" : "pri"} hb-gross">Mit Code bestätigen</button>` : ""}
-      ${o.demo ? `<p class="hb-hinweis">Demo: Im echten Betrieb fragt das Handy hier nach Face ID, Fingerabdruck oder Geräte-PIN. Der Server prüft die Signatur, bevor der Entscheid gilt.</p>` : ""}
-      <button type="button" class="btn hb-gross hb-ab" data-x>Abbrechen</button></form>`;
+      ${pk ? `<button type="button" class="btn pri hb-gross" data-pk>${o.demo ? tr("Mit Face ID / Fingerabdruck bestätigen") : tr("Mit Passkey bestätigen")}</button>` : ""}
+      ${pk && code ? `<div class="hb-oder"><span>${tr("oder")}</span></div>` : ""}
+      ${code ? `<label class="hb-code">${tr("Code aus der Authenticator-App")}<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" ${pk ? "" : "required"}></label><button class="btn ${pk ? "" : "pri"} hb-gross">${tr("Mit Code bestätigen")}</button>` : ""}
+      ${o.demo ? `<p class="hb-hinweis">${tr("Demo: Im echten Betrieb fragt das Handy hier nach Face ID, Fingerabdruck oder Geräte-PIN. Der Server prüft die Signatur, bevor der Entscheid gilt.")}</p>` : ""}
+      <button type="button" class="btn hb-gross hb-ab" data-x>${tr("Abbrechen")}</button></form>`;
     document.body.appendChild(box);
     const zu = (v: Bestaetigung | null) => { box.remove(); resolve(v); };
     const fehler = (t: string) => {
@@ -42,7 +43,7 @@ export function bestaetigungsFenster(o: { titel: string; text: string; anforderu
     box.querySelector("form")!.addEventListener("submit", e => {
       e.preventDefault();
       const c = (box.querySelector<HTMLInputElement>("[name=code]")?.value ?? "").replace(/\s/g, "");
-      if (!/^\d{6}$/.test(c)) { fehler("Bitte den 6-stelligen Code eingeben."); return; }
+      if (!/^\d{6}$/.test(c)) { fehler(tr("Bitte den 6-stelligen Code eingeben.")); return; }
       zu({ code: c });
     });
     const knopf = box.querySelector<HTMLButtonElement>("[data-pk]");
@@ -57,7 +58,7 @@ export function bestaetigungsFenster(o: { titel: string; text: string; anforderu
       try { zu({ passkey: await startAuthentication({ optionsJSON: o.anforderung.passkey! }) }); }
       catch (x) {
         knopf.disabled = false;
-        fehler((x as Error).name === "NotAllowedError" ? "Abgebrochen oder Zeit abgelaufen. Bitte nochmals versuchen." : "Passkey konnte nicht verwendet werden: " + (x as Error).message);
+        fehler((x as Error).name === "NotAllowedError" ? tr("Abgebrochen oder Zeit abgelaufen. Bitte nochmals versuchen.") : tr("Passkey konnte nicht verwendet werden: {e}", { e: trText((x as Error).message) }));
       }
     });
     (knopf ?? box.querySelector<HTMLInputElement>("[name=code]"))?.focus();
@@ -82,5 +83,5 @@ export async function mitBestaetigung<T>(senden: (b?: Bestaetigung) => Promise<T
       best = b; fehlerText = undefined;
     }
   }
-  throw new Error("Bestätigung nicht möglich. Bitte später nochmals versuchen.");
+  throw new Error(tr("Bestätigung nicht möglich. Bitte später nochmals versuchen."));
 }

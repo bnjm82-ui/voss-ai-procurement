@@ -12,6 +12,7 @@ import { darfEntscheiden, ROLLEN, wer } from "../auth/rollen.js";
 import { ersetzeBieter, ersetzeLv, ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { ich } from "./auth.js";
+import { sprache, t, type Sprache } from "../sprache.js";
 import { BestaetigungBody, verlangeBestaetigung } from "../auth/bestaetigung.js";
 import { ladeAnalysen, ladeAngebote, preisspiegelFuer } from "./ki.js";
 
@@ -119,9 +120,9 @@ export async function apiRouten(app: FastifyInstance) {
     try {
       const an = await app.mail.empfaenger(b.mandant_id, ["einkauf", "einkaufsleitung"], b.id);
       const [pk] = await db.query<{ bezeichnung: string; name: string }>("SELECT p.bezeichnung, pr.name FROM paket p JOIN projekt pr ON pr.id = p.projekt_id WHERE p.projekt_id = $1 AND p.bkp = $2", [pid, bkp]);
-      const was = erg.text + (art === "freigabe" && erg.bieter_name ? ` an ${erg.bieter_name}${erg.betrag != null ? `, CHF ${Math.round(erg.betrag).toLocaleString("de-CH")}` : ""}` : "");
-      await app.mail.melde(b.mandant_id, an, `entscheid.${art}`, `BKP ${bkp} ${pk?.bezeichnung ?? ""}: ${erg.text}`,
-        e => `Guten Tag ${e.name}\n\n${pk?.name ?? "Projekt"}, BKP ${bkp} ${pk?.bezeichnung ?? ""}\n${was}\nStufe ${STUFE[erg.stufe]}, entschieden von ${b.name}.${begruendung ? `\nBegründung: ${begruendung}` : ""}${art === "freigabe" ? "\n\nDie Bestellung kann jetzt ausgelöst werden (Export für Abacus/SAP in der Verwaltung)." : ""}`);
+      const was = (s: Sprache) => t(s, erg.text) + (art === "freigabe" && erg.bieter_name ? ` ${t(s, "an {b}", { b: erg.bieter_name })}${erg.betrag != null ? `, CHF ${Math.round(erg.betrag).toLocaleString("de-CH")}` : ""}` : "");
+      await app.mail.melde(b.mandant_id, an, `entscheid.${art}`, e => `${t(e.sprache, "BKP")} ${bkp} ${pk?.bezeichnung ?? ""}: ${t(e.sprache, erg.text)}`,
+        e => `${t(e.sprache, "Guten Tag {n}", { n: e.name })}\n\n${pk?.name ?? t(e.sprache, "Projekt")}, ${t(e.sprache, "BKP")} ${bkp} ${pk?.bezeichnung ?? ""}\n${was(e.sprache)}\n${t(e.sprache, "Stufe {s}, entschieden von {p}.", { s: STUFE[erg.stufe], p: b.name })}${begruendung ? `\n${t(e.sprache, "Begründung")}: ${begruendung}` : ""}${art === "freigabe" ? `\n\n${t(e.sprache, "Die Bestellung kann jetzt ausgelöst werden (Export für Abacus/SAP in der Verwaltung).")}` : ""}`);
     } catch (e) { req.log.warn({ err: e }, "Benachrichtigung fehlgeschlagen"); }
     return reply.code(201).send(erg);
   });
@@ -191,9 +192,10 @@ export async function apiRouten(app: FastifyInstance) {
       `SELECT a.id, a.zeit, a.aktion, a.objekt, a.details, a.hash, a.prev_hash, u.name AS benutzer
          FROM audit_log a LEFT JOIN benutzer u ON u.id = a.benutzer_id WHERE a.mandant_id = $1 ORDER BY a.id`, [b.mandant_id]);
     const z = (v: unknown) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const csv = "\uFEFF" + [["Nr", "Zeit (UTC)", "Person", "Aktion", "Objekt", "Details", "Hash", "Vorgänger-Hash"], ...rows.map(r => [r.id, new Date(r.zeit).toISOString(), r.benutzer ?? "System", r.aktion, r.objekt, JSON.stringify(r.details), r.hash, r.prev_hash])]
+    const sp = sprache((req.query as Record<string, unknown> | undefined)?.sprache ?? req.headers["accept-language"]), x = (s: string) => t(sp, s);
+    const csv = "\uFEFF" + [["Nr", "Zeit (UTC)", "Person", "Aktion", "Objekt", "Details", "Hash", "Vorgänger-Hash"].map(x), ...rows.map(r => [r.id, new Date(r.zeit).toISOString(), r.benutzer ?? x("System"), r.aktion, r.objekt, JSON.stringify(r.details), r.hash, r.prev_hash])]
       .map(r => r.map(z).join(";")).join("\r\n") + "\r\n";
-    return reply.header("content-type", "text/csv; charset=utf-8").header("content-disposition", 'attachment; filename="Pruefprotokoll.csv"').send(csv);
+    return reply.header("content-type", "text/csv; charset=utf-8").header("content-disposition", `attachment; filename="${x("Pruefprotokoll")}.csv"`).send(csv);
   });
 
   /* ---------- Mandant: Einstellungen und Datenexport ---------- */

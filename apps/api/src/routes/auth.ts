@@ -69,6 +69,14 @@ export async function authRouten(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // Sprache der Person (für E-Mail-Benachrichtigungen); die App meldet sie nach der Anmeldung und beim Umschalten
+  app.put("/auth/sprache", async req => {
+    const b = erfordere(req);
+    const { sprache } = z.object({ sprache: z.enum(["de", "fr", "it", "en"]) }).parse(req.body);
+    await db.query("UPDATE benutzer SET sprache = $1 WHERE id = $2", [sprache, b.id]);
+    return { ok: true };
+  });
+
   /* ---------- Zwei-Faktor-Anmeldung (TOTP) ---------- */
   app.post("/auth/2fa/einrichten", async req => {
     const b = erfordere(req);

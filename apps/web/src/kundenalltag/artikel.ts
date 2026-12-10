@@ -13,6 +13,12 @@ export const KATEGORIEN: Record<Kategorie, string> = {
 const link = (ziel: string, text: string) => `<a href="#/${ziel}">${text}</a>`;
 const art = (id: string) => `<a href="#/hilfe?a=${id}">`;
 
+import { sprache } from "../i18n";
+import en from "./artikel/en";
+import fr from "./artikel/fr";
+import it from "./artikel/it";
+import type { ArtikelText } from "./artikel/typ";
+
 export const ARTIKEL: Artikel[] = [
   {
     id: "willkommen", kat: "start", titel: "Willkommen: so ist Voss AI Procurement aufgebaut", stichworte: "überblick einstieg navigation tour start",
@@ -165,6 +171,11 @@ export const ARTIKEL: Artikel[] = [
       <tr><td><b>Datenstandort</b></td><td>[Rechenzentrum / Land]</td></tr></tbody></table>`
   }
 ];
+
+// Übersetzte Artikel übernehmen; deutsche Stichworte bleiben für die Suche erhalten
+const UEBERSETZUNG: Record<string, ArtikelText> = { fr, it, en };
+const u = UEBERSETZUNG[sprache()];
+if (u) for (const a of ARTIKEL) { const x = u[a.id]; if (x) Object.assign(a, { ...x, stichworte: `${x.stichworte} ${a.stichworte}` }); }
 
 /** Kleinbuchstaben, Umlaute ausgeschrieben, Akzente weg: „Prüfprotokoll“ findet „pruefprotokoll“ und umgekehrt */
 export function normiere(s: string): string {

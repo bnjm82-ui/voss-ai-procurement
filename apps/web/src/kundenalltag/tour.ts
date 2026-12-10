@@ -3,6 +3,7 @@
  * Läuft im Browser, als Handy-App und in der Desktop-App. Tasten: Pfeile, Enter, Esc.
  * Elemente, die auf dem aktuellen Gerät nicht sichtbar sind, werden übersprungen.
  */
+import { tr } from "../i18n";
 import { esc } from "../ui";
 
 interface Schritt { sel: string; titel: string; text: string; nurServer?: boolean; }
@@ -58,8 +59,8 @@ export function starteTour() {
   };
   const zeige = () => {
     const s = L[i]!;
-    karte.innerHTML = `<div class="vt-n">${i + 1} von ${L.length}</div><h3 id="vt-titel">${esc(s.titel)}</h3><p id="vt-text">${esc(s.text)}</p>
-      <div class="row-end"><button class="btn sm" data-x>Beenden</button>${i ? '<button class="btn sm" data-z>Zurück</button>' : ""}<button class="btn sm pri" data-w>${i === L.length - 1 ? "Fertig" : "Weiter"}</button></div>`;
+    karte.innerHTML = `<div class="vt-n">${tr("{a} von {b}", { a: i + 1, b: L.length })}</div><h3 id="vt-titel">${esc(tr(s.titel))}</h3><p id="vt-text">${esc(tr(s.text))}</p>
+      <div class="row-end"><button class="btn sm" data-x>${tr("Beenden")}</button>${i ? `<button class="btn sm" data-z>${tr("Zurück")}</button>` : ""}<button class="btn sm pri" data-w>${i === L.length - 1 ? tr("Fertig") : tr("Weiter")}</button></div>`;
     lage();
     karte.querySelector<HTMLButtonElement>("[data-w]")!.focus();
   };
@@ -98,7 +99,7 @@ export function tourHinweis() {
     const h = document.createElement("div");
     h.className = "vt-hinweis card";
     h.setAttribute("role", "status");
-    h.innerHTML = `<b>Neu hier?</b><span>Eine kurze Tour zeigt die wichtigsten Bereiche.</span><div class="row-end"><button class="btn sm" data-spaeter>Später</button><button class="btn sm pri" data-los>Tour starten</button></div>`;
+    h.innerHTML = `<b>${tr("Neu hier?")}</b><span>${tr("Eine kurze Tour zeigt die wichtigsten Bereiche.")}</span><div class="row-end"><button class="btn sm" data-spaeter>${tr("Später")}</button><button class="btn sm pri" data-los>${tr("Tour starten")}</button></div>`;
     document.body.appendChild(h);
     const zu = () => { h.remove(); try { localStorage.setItem("voss.tour.gesehen", "1"); } catch { /* egal */ } };
     h.querySelector("[data-spaeter]")!.addEventListener("click", zu);

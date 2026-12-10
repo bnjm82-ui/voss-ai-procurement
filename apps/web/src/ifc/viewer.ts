@@ -7,19 +7,21 @@ import * as THREE from "three";
 import { IfcAPI } from "web-ifc";
 import wasmUrl from "web-ifc/web-ifc.wasm?url";
 import { esc } from "../ui";
+import { loc, tr } from "../i18n";
 import { analysiere, jeBkp, typText, type Bauteil, type BkpGruppe, type Herkunft } from "./analyse";
 
 interface Paket { k: string; n: string; q: string; }
 const pakete = (): Paket[] => ((window as any).VD?.P ?? []) as Paket[];
 const ZUORDNUNG = "voss.ifc.zuordnung";
 const ladeZuordnung = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(ZUORDNUNG) ?? "{}"); } catch { return {}; } };
-const HERKUNFT: Record<Herkunft, [string, string]> = {
+const HERKUNFT_DE: Record<Herkunft, [string, string]> = {
   klassifikation: ["Klassifikation", "BKP-Klassifikation im Modell"], merkmal: ["Merkmal", "Merkmal „BKP“ im Modell"],
   eigene: ["eigene Zuordnung", "von Ihnen je Bauteiltyp zugeordnet"], regel: ["Vorschlag", "aus dem Bauteiltyp abgeleitet, bitte prüfen"], keine: ["offen", "keine Zuordnung"]
 };
+const HERKUNFT = new Proxy(HERKUNFT_DE, { get: (o, k) => { const v = o[k as Herkunft]; return v ? [tr(v[0]), tr(v[1])] : v; } }) as Record<Herkunft, [string, string]>;
 const FARBEN = ["#ff6a13", "#2f6fde", "#0b7a75", "#8a5a2b", "#7a3e9d", "#c0392b", "#5b7894", "#b58a00", "#2e8b57", "#d9468f", "#4b5563", "#00838f"];
 const farbe = (bkp: string | null) => { if (!bkp) return "#9ca3af"; let h = 0; for (const c of bkp) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]!; };
-const zahl = (n: number, d = 0) => n.toLocaleString("de-CH", { maximumFractionDigits: d, minimumFractionDigits: d });
+const zahl = (n: number, d = 0) => n.toLocaleString(loc(), { maximumFractionDigits: d, minimumFractionDigits: d });
 
 /* ---------- Zustand (bleibt beim Wechsel der Ansicht erhalten) ---------- */
 let api: IfcAPI | null = null;
@@ -151,32 +153,32 @@ function zeichneSeite() {
   if (!seite || !seite.isConnected) return;
   const P = pakete(), paket = (k: string) => P.find(p => p.k === k);
   if (!bauteile.length) {
-    seite.innerHTML = `<h3>Eigenes IFC-Modell</h3><p class="sub">IFC 2x3 oder IFC 4 aus Revit, ArchiCAD, Allplan, Vectorworks usw.</p>
-      <p>Die Bauteile werden den BKP-Paketen zugeordnet: zuerst über eine BKP-Klassifikation im Modell, dann über ein Merkmal „BKP“, sonst als Vorschlag nach Bauteiltyp.</p>
-      <p class="muted">Die Datei wird nur in diesem Browser gelesen und nicht hochgeladen.</p>`;
+    seite.innerHTML = `<h3>${tr("Eigenes IFC-Modell")}</h3><p class="sub">${tr("IFC 2x3 oder IFC 4 aus Revit, ArchiCAD, Allplan, Vectorworks usw.")}</p>
+      <p>${tr("Die Bauteile werden den BKP-Paketen zugeordnet: zuerst über eine BKP-Klassifikation im Modell, dann über ein Merkmal „BKP“, sonst als Vorschlag nach Bauteiltyp.")}</p>
+      <p class="muted">${tr("Die Datei wird nur in diesem Browser gelesen und nicht hochgeladen.")}</p>`;
     return;
   }
   const b = auswahl != null ? bauteile.find(x => x.id === auswahl) : null;
   const offen = bauteile.filter(x => x.herkunft === "keine" || x.herkunft === "regel" || x.herkunft === "eigene");
   const typen = [...new Set(offen.map(x => x.typ))].sort();
   const zuord = ladeZuordnung();
-  const mengeText = (g: BkpGruppe) => [g.flaeche ? `${zahl(g.flaeche)} m²` : "", g.volumen ? `${zahl(g.volumen, 1)} m³` : "", g.laenge && !g.flaeche ? `${zahl(g.laenge)} m` : ""].filter(Boolean).join(" · ") || `${g.anzahl} Stk`;
-  seite.innerHTML = `<h3>${esc(datei)}</h3><p class="sub">${bauteile.length} Bauteile · ${gruppen.filter(g => g.bkp !== "–").length} BKP-Pakete</p>
-    <label class="sw" style="margin:4px 0 10px"><input type="checkbox" id="ifcfarben" ${bkpFarben ? "checked" : ""}> Farben nach BKP</label>
+  const mengeText = (g: BkpGruppe) => [g.flaeche ? `${zahl(g.flaeche)} m²` : "", g.volumen ? `${zahl(g.volumen, 1)} m³` : "", g.laenge && !g.flaeche ? `${zahl(g.laenge)} m` : ""].filter(Boolean).join(" · ") || tr("{n} Stk", { n: g.anzahl });
+  seite.innerHTML = `<h3>${esc(datei)}</h3><p class="sub">${tr("{n} Bauteile", { n: bauteile.length })} · ${tr("{n} BKP-Pakete", { n: gruppen.filter(g => g.bkp !== "–").length })}</p>
+    <label class="sw" style="margin:4px 0 10px"><input type="checkbox" id="ifcfarben" ${bkpFarben ? "checked" : ""}> ${tr("Farben nach BKP")}</label>
     ${b ? `<div class="card" style="padding:12px;margin-bottom:12px;background:var(--s2)"><b>${esc(b.name || typText(b.typ))}</b><div class="info" style="margin-top:8px">
-      <span>Typ</span><b>${esc(typText(b.typ))}${b.predefined && b.predefined !== "NOTDEFINED" ? ` (${esc(b.predefined.toLowerCase())})` : ""}</b>${b.objektTyp ? `<span>Aufbau</span><b>${esc(b.objektTyp)}</b>` : ""}
-      <span>BKP</span><b>${b.bkp ? `${esc(b.bkp)} ${esc(paket(b.bkp)?.n ?? "")}` : "–"}</b><span>Zuordnung</span><b title="${esc(HERKUNFT[b.herkunft][1])}">${HERKUNFT[b.herkunft][0]}</b>
-      ${b.flaeche ? `<span>Fläche</span><b>${zahl(b.flaeche, 1)} m²</b>` : ""}${b.volumen ? `<span>Volumen</span><b>${zahl(b.volumen, 2)} m³</b>` : ""}<span>GUID</span><b style="font-size:11px">${esc(b.globalId)}</b></div></div>` : ""}
-    <div class="tbl"><table><thead><tr><th>BKP</th><th>Paket · Menge im Modell</th></tr></thead><tbody>
+      <span>${tr("Typ")}</span><b>${esc(typText(b.typ))}${b.predefined && b.predefined !== "NOTDEFINED" ? ` (${esc(b.predefined.toLowerCase())})` : ""}</b>${b.objektTyp ? `<span>${tr("Aufbau")}</span><b>${esc(b.objektTyp)}</b>` : ""}
+      <span>${tr("BKP")}</span><b>${b.bkp ? `${esc(b.bkp)} ${esc(paket(b.bkp)?.n ?? "")}` : "–"}</b><span>${tr("Zuordnung")}</span><b title="${esc(HERKUNFT[b.herkunft][1])}">${HERKUNFT[b.herkunft][0]}</b>
+      ${b.flaeche ? `<span>${tr("Fläche")}</span><b>${zahl(b.flaeche, 1)} m²</b>` : ""}${b.volumen ? `<span>${tr("Volumen")}</span><b>${zahl(b.volumen, 2)} m³</b>` : ""}<span>GUID</span><b style="font-size:11px">${esc(b.globalId)}</b></div></div>` : ""}
+    <div class="tbl"><table><thead><tr><th>${tr("BKP")}</th><th>${tr("Paket · Menge im Modell")}</th></tr></thead><tbody>
     ${gruppen.map(g => { const p = g.bkp !== "–" ? paket(g.bkp) : undefined; return `<tr class="click${gewaehlt === g.bkp ? " on" : ""}" data-ifcbkp="${esc(g.bkp)}" title="${esc(g.herkunft.map(h => HERKUNFT[h][1]).join(", "))}">
       <td class="nw"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${farbe(g.bkp === "–" ? null : g.bkp)};margin-right:6px"></i><b>${esc(g.bkp)}</b></td>
-      <td>${g.bkp === "–" ? '<span class="muted">ohne Zuordnung</span>' : p ? esc(p.n) : '<span class="muted">nicht im Projekt</span>'}
-        <br><small class="muted">${mengeText(g)}${g.herkunft.includes("regel") ? " · Vorschlag" : ""}${p && gewaehlt === g.bkp ? ` · im Paket: ${esc(p.q)}` : ""}</small></td></tr>`; }).join("")}</tbody></table></div>
-    ${gewaehlt && gewaehlt !== "–" && paket(gewaehlt) ? `<button class="btn sm pri" style="margin-top:10px" data-open="${esc(gewaehlt)}">Paket BKP ${esc(gewaehlt)} öffnen →</button>` : ""}
-    ${typen.length ? `<details style="margin-top:14px"><summary>Zuordnung je Bauteiltyp anpassen</summary><p class="sub">Gilt für Bauteile ohne BKP-Klassifikation oder -Merkmal im Modell. Wird in diesem Browser gespeichert.</p>
-      ${typen.map(t => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="flex:1">${esc(typText(t))}</span><select class="sel" data-ifctyp="${esc(t)}"><option value="">${zuord[t] ? "Vorschlag verwenden" : "Vorschlag"}</option>
+      <td>${g.bkp === "–" ? `<span class="muted">${tr("ohne Zuordnung")}</span>` : p ? esc(p.n) : `<span class="muted">${tr("nicht im Projekt")}</span>`}
+        <br><small class="muted">${mengeText(g)}${g.herkunft.includes("regel") ? ` · ${tr("Vorschlag")}` : ""}${p && gewaehlt === g.bkp ? ` · ${tr("im Paket: {q}", { q: esc(p.q) })}` : ""}</small></td></tr>`; }).join("")}</tbody></table></div>
+    ${gewaehlt && gewaehlt !== "–" && paket(gewaehlt) ? `<button class="btn sm pri" style="margin-top:10px" data-open="${esc(gewaehlt)}">${tr("Paket BKP {k} öffnen →", { k: esc(gewaehlt) })}</button>` : ""}
+    ${typen.length ? `<details style="margin-top:14px"><summary>${tr("Zuordnung je Bauteiltyp anpassen")}</summary><p class="sub">${tr("Gilt für Bauteile ohne BKP-Klassifikation oder -Merkmal im Modell. Wird in diesem Browser gespeichert.")}</p>
+      ${typen.map(t => `<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="flex:1">${esc(typText(t))}</span><select class="sel" data-ifctyp="${esc(t)}"><option value="">${zuord[t] ? tr("Vorschlag verwenden") : tr("Vorschlag")}</option>
         ${P.map(p => `<option value="${esc(p.k)}" ${zuord[t] === p.k ? "selected" : ""}>${esc(p.k)} ${esc(p.n)}</option>`).join("")}</select></label>`).join("")}</details>` : ""}
-    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><label class="btn sm">Andere IFC-Datei<input type="file" accept=".ifc" hidden data-ifcdatei></label></div>`;
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><label class="btn sm">${tr("Andere IFC-Datei")}<input type="file" accept=".ifc" hidden data-ifcdatei></label></div>`;
   seite.querySelector<HTMLInputElement>("#ifcfarben")?.addEventListener("change", e => { bkpFarben = (e.target as HTMLInputElement).checked; faerbe(); });
   seite.querySelectorAll<HTMLElement>("[data-ifcbkp]").forEach(r => r.addEventListener("click", () => { gewaehlt = gewaehlt === r.dataset.ifcbkp ? null : r.dataset.ifcbkp!; auswahl = null; faerbe(); zeichneSeite(); }));
   seite.querySelectorAll<HTMLSelectElement>("[data-ifctyp]").forEach(s => s.addEventListener("change", () => {
@@ -196,24 +198,24 @@ async function mitStatus(text: string, fn: () => Promise<void>) {
   if (st) st.textContent = text;
   host3d?.classList.add("laedt");
   try { await fn(); }
-  catch (e) { if (host3d) host3d.innerHTML = `<div class="ifc-leer"><p class="rechte-hinweis">Die Datei konnte nicht gelesen werden: ${esc((e as Error).message)}</p>${leerKnoepfe}</div>`; if (host3d) bindeDatei(host3d); }
+  catch (e) { if (host3d) host3d.innerHTML = `<div class="ifc-leer"><p class="rechte-hinweis">${tr("Die Datei konnte nicht gelesen werden: {f}", { f: esc((e as Error).message) })}</p>${leerKnoepfe()}</div>`; if (host3d) bindeDatei(host3d); }
   finally { host3d?.classList.remove("laedt"); }
 }
 
 async function ladeDatei(f: File) {
-  if (f.size > 300 * 1024 * 1024) { alertHinweis("Die Datei ist grösser als 300 MB."); return; }
-  await mitStatus(`${f.name} wird gelesen …`, async () => { vorbereiten(); await oeffne(new Uint8Array(await f.arrayBuffer()), f.name); });
+  if (f.size > 300 * 1024 * 1024) { alertHinweis(tr("Die Datei ist grösser als 300 MB.")); return; }
+  await mitStatus(tr("{d} wird gelesen …", { d: f.name }), async () => { vorbereiten(); await oeffne(new Uint8Array(await f.arrayBuffer()), f.name); });
 }
 async function ladeBeispiel() {
-  await mitStatus("Beispielmodell wird geladen …", async () => {
+  await mitStatus(tr("Beispielmodell wird geladen …"), async () => {
     const r = await fetch(new URL("ifc/beispiel.ifc", document.baseURI).toString());
-    if (!r.ok) throw new Error(`Beispielmodell nicht gefunden (${r.status})`);
-    vorbereiten(); await oeffne(new Uint8Array(await r.arrayBuffer()), "Beispielmodell (fiktiv)");
+    if (!r.ok) throw new Error(tr("Beispielmodell nicht gefunden ({s})", { s: r.status }));
+    vorbereiten(); await oeffne(new Uint8Array(await r.arrayBuffer()), tr("Beispielmodell (fiktiv)"));
   });
 }
 function alertHinweis(t: string) { const st = host3d?.querySelector<HTMLElement>(".ifc-status"); if (st) st.textContent = t; }
 
-const leerKnoepfe = `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><label class="btn pri">IFC-Datei öffnen<input type="file" accept=".ifc" hidden data-ifcdatei></label><button class="btn" data-ifcbeispiel>Beispielmodell laden</button></div>`;
+const leerKnoepfe = () => `<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><label class="btn pri">${tr("IFC-Datei öffnen")}<input type="file" accept=".ifc" hidden data-ifcdatei></label><button class="btn" data-ifcbeispiel>${tr("Beispielmodell laden")}</button></div>`;
 
 /** Leinwand einsetzen (beim ersten Laden oder nach einem Fehler) */
 function vorbereiten() {
@@ -247,7 +249,7 @@ export function mount(h: HTMLElement, s: HTMLElement) {
     zeichneSeite(); zeichne();
     return;
   }
-  h.innerHTML = `<div class="ifc-leer"><p><b>Eigenes Gebäudemodell öffnen</b></p><p class="muted">IFC-Datei hier ablegen oder wählen. Ohne eigene Datei zeigt das Beispielmodell, wie die Zuordnung funktioniert.</p>${leerKnoepfe}<p class="ifc-status muted"></p></div>`;
+  h.innerHTML = `<div class="ifc-leer"><p><b>${tr("Eigenes Gebäudemodell öffnen")}</b></p><p class="muted">${tr("IFC-Datei hier ablegen oder wählen. Ohne eigene Datei zeigt das Beispielmodell, wie die Zuordnung funktioniert.")}</p>${leerKnoepfe()}<p class="ifc-status muted"></p></div>`;
   h.addEventListener("dragover", e => { e.preventDefault(); h.classList.add("hover"); });
   h.addEventListener("dragleave", () => h.classList.remove("hover"));
   h.addEventListener("drop", e => { e.preventDefault(); h.classList.remove("hover"); const f = e.dataTransfer?.files[0]; if (f) ladeDatei(f); });
