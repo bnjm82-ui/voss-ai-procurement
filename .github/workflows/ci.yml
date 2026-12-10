@@ -28,6 +28,19 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:ci@localhost:5432/voss
           DEMO_PASSWORT: ci-demo-passwort
+      # Sicherung und Wiederherstellung gegen PostgreSQL 17 prüfen (Prüfprotokoll-Kette bleibt intakt)
+      - name: Backup und Restore
+        run: |
+          sudo apt-get install -y postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y postgresql-client-17 >/dev/null
+          export PATH=/usr/lib/postgresql/17/bin:$PATH
+          BACKUP_DIR=$RUNNER_TEMP/backups scripts/backup.sh
+          psql postgres://postgres:ci@localhost:5432/postgres -c "CREATE DATABASE voss_restore"
+          DATABASE_URL=postgres://postgres:ci@localhost:5432/voss_restore scripts/restore.sh $(ls $RUNNER_TEMP/backups/voss-*.dump | head -1)
+          DATABASE_URL=postgres://postgres:ci@localhost:5432/voss_restore npm run cli -w @voss/api -- pruefen
+        env:
+          DATABASE_URL: postgres://postgres:ci@localhost:5432/voss
       - run: npm run build
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web

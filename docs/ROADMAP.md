@@ -33,8 +33,10 @@ Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-Ap
 - Exporte: Preisspiegel und Vergaben als CSV, Vergabeantrag zum Drucken oder als PDF.
 - Später: LV im Format SIA 451 und Excel direkt, IFC-Modell statt Referenzgebäude, Ausschreibungsunterlagen, E-Mail-Versand der Anfragen an Bieter.
 
-## Etappe 5: Betrieb und Markteintritt
-- Hosting in der Schweiz, Backups, Monitoring, Sicherheitsprüfung.
-- Datenschutz nach revDSG/DSGVO, AGB, Auftragsverarbeitung.
-- Onboarding, Demo-Mandant mit Referenzszenario, Preismodell.
-- Desktop-App (Tauri) aus dem Web-Code.
+## Etappe 5: Betrieb und Markteintritt (Software ✓, Geschäftsentscheide offen)
+- ✓ Zwei-Faktor-Anmeldung (TOTP), als Pflicht je Mandant; Passwort-Reset mit Einmal-Passwort; Notfall-Reset per Kommandozeile.
+- ✓ Datenexport je Mandant (JSON), Prüfprotokoll als CSV, Mandant löschen bei Vertragsende.
+- ✓ Sicherung und Wiederherstellung (Skripte, in der CI gegen PostgreSQL 17 getestet), Health-Check mit Datenbank, Betriebshandbuch.
+- ✓ Grundlagen Datenschutz (revDSG/DSGVO) und Sicherheitsmassnahmen dokumentiert ([DATENSCHUTZ.md](DATENSCHUTZ.md), [SICHERHEIT.md](SICHERHEIT.md), [BETRIEB.md](BETRIEB.md)).
+- Offen, braucht Entscheid oder Konto von Voss: Hosting-Anbieter in der Schweiz, Anthropic-Konto und Vertragsbedingungen, rechtliche Prüfung von AVV, AGB und Datenschutzerklärung, Penetrationstest, Preismodell.
+- Danach: Desktop-App (Tauri) aus dem Web-Code, Passwort-Reset per E-Mail, SSO (Microsoft Entra ID).

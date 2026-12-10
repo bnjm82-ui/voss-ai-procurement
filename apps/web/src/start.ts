@@ -8,6 +8,7 @@ import { api, ApiFehler, type Ich } from "./api";
 import { createEngine } from "./bridge/engine";
 import { createServerStore } from "./bridge/server-store";
 import { createStore } from "./bridge/store";
+import { pflichtSchritte } from "./konto";
 import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
@@ -45,6 +46,7 @@ export async function starte() {
     await anmelden();
     ich = await api<Ich>("GET", "/api/auth/me");
   }
+  if (!pflichtSchritte(ich)) return;
   const projekte = await api<ProjektKurz[]>("GET", "/api/projekte");
   if (!projekte.length) { ersterStart(ich); return; }
   const projekt = waehleProjekt(projekte), pid = projekt.id;

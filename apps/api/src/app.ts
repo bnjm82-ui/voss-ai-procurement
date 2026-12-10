@@ -42,6 +42,9 @@ export class Fehler extends Error {
 export function erfordere(req: FastifyRequest, recht?: Recht): Benutzer {
   const b = req.benutzer;
   if (!b) throw new Fehler(401, "Nicht angemeldet");
+  // Nach dem Zurücksetzen erst das Passwort ändern; bei Zwei-Faktor-Pflicht erst einrichten
+  if (recht && b.passwort_wechsel) throw new Fehler(403, "Bitte zuerst ein eigenes Passwort setzen");
+  if (recht && b.zwei_faktor_pflicht && !b.totp_aktiv) throw new Fehler(403, "Bitte zuerst die Zwei-Faktor-Anmeldung einrichten");
   if (recht && !darf(b.rolle, recht)) throw new Fehler(403, "Für diese Aktion fehlt die Berechtigung");
   return b;
 }
@@ -93,7 +96,10 @@ export async function baueApp(k: Konfig) {
   await app.register(apiRouten, { prefix: "/api" });
   await app.register(kiRouten, { prefix: "/api" });
   await app.register(projektRouten, { prefix: "/api" });
-  app.get("/api/health", async () => ({ ok: true }));
+  app.get("/api/health", async (_req, reply) => {
+    try { await k.db.query("SELECT 1"); return { ok: true }; }
+    catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }
+  });
   app.all("/api/*", async (_req, reply) => reply.code(404).send({ fehler: "Nicht gefunden" }));
 
   if (k.webDir && existsSync(k.webDir)) {

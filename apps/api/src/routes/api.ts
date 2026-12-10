@@ -3,6 +3,7 @@ import {
   type RegelId, type Stufe
 } from "@voss/core";
 import type { FastifyInstance } from "fastify";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere, pruefeKette } from "../audit.js";
@@ -164,10 +165,56 @@ export async function apiRouten(app: FastifyInstance) {
     return { kette, eintraege };
   });
 
+  app.get("/audit/export.csv", async (req, reply) => {
+    const b = erfordere(req, "audit.lesen");
+    const rows = await db.query<{ id: number; zeit: Date; aktion: string; objekt: string; details: unknown; benutzer: string | null; hash: string; prev_hash: string }>(
+      `SELECT a.id, a.zeit, a.aktion, a.objekt, a.details, a.hash, a.prev_hash, u.name AS benutzer
+         FROM audit_log a LEFT JOIN benutzer u ON u.id = a.benutzer_id WHERE a.mandant_id = $1 ORDER BY a.id`, [b.mandant_id]);
+    const z = (v: unknown) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const csv = "\uFEFF" + [["Nr", "Zeit (UTC)", "Person", "Aktion", "Objekt", "Details", "Hash", "Vorgänger-Hash"], ...rows.map(r => [r.id, new Date(r.zeit).toISOString(), r.benutzer ?? "System", r.aktion, r.objekt, JSON.stringify(r.details), r.hash, r.prev_hash])]
+      .map(r => r.map(z).join(";")).join("\r\n") + "\r\n";
+    return reply.header("content-type", "text/csv; charset=utf-8").header("content-disposition", 'attachment; filename="Pruefprotokoll.csv"').send(csv);
+  });
+
+  /* ---------- Mandant: Einstellungen und Datenexport ---------- */
+  app.put("/mandant", async req => {
+    const b = erfordere(req, "benutzer.verwalten");
+    const { zwei_faktor_pflicht } = z.object({ zwei_faktor_pflicht: z.boolean() }).parse(req.body);
+    if (zwei_faktor_pflicht && !b.totp_aktiv) throw new Fehler(400, "Richten Sie zuerst für Ihr eigenes Konto die Zwei-Faktor-Anmeldung ein");
+    await db.tx(async t => {
+      await t.query("UPDATE mandant SET zwei_faktor_pflicht = $1 WHERE id = $2", [zwei_faktor_pflicht, b.mandant_id]);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.geaendert", objekt: b.mandant_name, details: { zwei_faktor_pflicht } });
+    });
+    return { zwei_faktor_pflicht };
+  });
+
+  /** Vollständiger Export aller Daten des Mandanten (Datenportabilität, Auszug vor Kündigung) */
+  app.get("/mandant/export", async (req, reply) => {
+    const b = erfordere(req, "benutzer.verwalten");
+    const m = [b.mandant_id];
+    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit] = await Promise.all([
+      db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht FROM mandant WHERE id = $1", m),
+      db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
+      db.query("SELECT * FROM regelwerk WHERE mandant_id = $1", m),
+      db.query("SELECT * FROM projekt WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM paket WHERE mandant_id = $1 ORDER BY projekt_id, bkp", m),
+      db.query("SELECT * FROM lv_position WHERE mandant_id = $1 ORDER BY projekt_id, bkp, pos", m),
+      db.query("SELECT * FROM bieter WHERE mandant_id = $1 ORDER BY name", m),
+      db.query("SELECT * FROM entscheid WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM angebot WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM ki_lauf WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM audit_log WHERE mandant_id = $1 ORDER BY id", m)
+    ]);
+    await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
+    const datum = new Date().toISOString().slice(0, 10);
+    return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit });
+  });
+
   /* ---------- Benutzerverwaltung ---------- */
   app.get("/benutzer", async req => {
     const b = erfordere(req, "benutzer.verwalten");
-    return db.query("SELECT id, email, name, rolle, aktiv, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY name", [b.mandant_id]);
+    return db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, passwort_wechsel, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY name", [b.mandant_id]);
   });
 
   app.post("/benutzer", async (req, reply) => {
@@ -187,11 +234,25 @@ export async function apiRouten(app: FastifyInstance) {
   app.patch("/benutzer/:id", async req => {
     const b = erfordere(req, "benutzer.verwalten");
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
-    const neu = z.object({ rolle: z.enum(ROLLEN).optional(), aktiv: z.boolean().optional() }).parse(req.body);
+    const neu = z.object({ rolle: z.enum(ROLLEN).optional(), aktiv: z.boolean().optional(), passwort_zuruecksetzen: z.literal(true).optional(), zwei_faktor_zuruecksetzen: z.literal(true).optional() }).parse(req.body);
     if (id === b.id) throw new Fehler(400, "Die eigene Rolle und das eigene Konto lassen sich nicht ändern");
     return db.tx(async t => {
       const [u] = await t.query<{ email: string; rolle: string; aktiv: boolean }>("SELECT email, rolle, aktiv FROM benutzer WHERE id = $1 AND mandant_id = $2", [id, b.mandant_id]);
       if (!u) throw new Fehler(404, "Benutzer nicht gefunden");
+      if (neu.passwort_zuruecksetzen) {
+        // Einmal-Passwort: nur in dieser Antwort sichtbar, muss bei der nächsten Anmeldung ersetzt werden
+        const startpasswort = randomBytes(12).toString("base64url").replace(/[-_]/g, "x").slice(0, 14);
+        await t.query("UPDATE benutzer SET passwort_hash = $1, passwort_wechsel = true WHERE id = $2", [await hashPasswort(startpasswort), id]);
+        await t.query("DELETE FROM sitzung WHERE benutzer_id = $1", [id]);
+        await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "passwort.zurueckgesetzt", objekt: u.email, details: {} });
+        return { id, startpasswort };
+      }
+      if (neu.zwei_faktor_zuruecksetzen) {
+        await t.query("UPDATE benutzer SET totp_aktiv = false, totp_secret = NULL WHERE id = $1", [id]);
+        await t.query("DELETE FROM sitzung WHERE benutzer_id = $1", [id]);
+        await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "2fa.zurueckgesetzt", objekt: u.email, details: {} });
+        return { id, zweiFaktor: false };
+      }
       const rolle = neu.rolle ?? u.rolle, aktiv = neu.aktiv ?? u.aktiv;
       await t.query("UPDATE benutzer SET rolle = $1, aktiv = $2 WHERE id = $3", [rolle, aktiv, id]);
       if (!aktiv) await t.query("DELETE FROM sitzung WHERE benutzer_id = $1", [id]);

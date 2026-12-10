@@ -72,6 +72,10 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `KI` | `simulation` schaltet die KI trotz Schlüssel ab |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
 
+Sicherheit: Zwei-Faktor-Anmeldung (Authenticator-App, je Mandant als Pflicht einstellbar), Passwort-Reset durch die Administration mit Einmal-Passwort, Datenexport je Mandant, Prüfprotokoll als CSV. Details: [docs/SICHERHEIT.md](docs/SICHERHEIT.md), [docs/DATENSCHUTZ.md](docs/DATENSCHUTZ.md), Betrieb mit Sicherung, Wiederherstellung und Notfällen: [docs/BETRIEB.md](docs/BETRIEB.md).
+
+Kommandozeile (`npm run cli -w @voss/api -- …`): `migrate`, `seed-demo`, `mandant-anlegen`, `pruefen` (Prüfprotokoll aller Mandanten), `passwort-zuruecksetzen`, `mandant-loeschen`, `aufraeumen`. Sicherung: `scripts/backup.sh`, `scripts/restore.sh`.
+
 Einen Kunden-Mandanten anlegen:
 
 ```bash

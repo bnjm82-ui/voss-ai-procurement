@@ -30,3 +30,19 @@ export function frage(titel: string, hinweis: string, pflicht = true): Promise<s
     ta.focus();
   });
 }
+
+/** Ja/Nein-Rückfrage vor folgenreichen Aktionen */
+export function bestaetige(titel: string, text: string, knopf: string): Promise<boolean> {
+  return new Promise(resolve => {
+    const box = document.createElement("div");
+    box.className = "modal";
+    box.innerHTML = `<form class="card" role="alertdialog" aria-modal="true" aria-labelledby="mtitel"><h3 id="mtitel">${esc(titel)}</h3><p class="sub">${esc(text)}</p>
+      <div class="row-end"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn pri">${esc(knopf)}</button></div></form>`;
+    document.body.appendChild(box);
+    const zu = (v: boolean) => { box.remove(); resolve(v); };
+    box.querySelector("form")!.addEventListener("submit", e => { e.preventDefault(); zu(true); });
+    box.querySelector("[data-x]")!.addEventListener("click", () => zu(false));
+    box.addEventListener("keydown", e => { if (e.key === "Escape") zu(false); });
+    box.querySelector<HTMLButtonElement>("[data-x]")!.focus();
+  });
+}

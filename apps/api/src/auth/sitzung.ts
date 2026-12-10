@@ -7,7 +7,7 @@ export const COOKIE = "voss_sid";
 export const DAUER_STUNDEN = 12;
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export interface Benutzer { id: string; mandant_id: string; email: string; name: string; rolle: Rolle; mandant_name: string; mandant_demo: boolean; }
+export interface Benutzer { id: string; mandant_id: string; email: string; name: string; rolle: Rolle; mandant_name: string; mandant_demo: boolean; passwort_wechsel: boolean; totp_aktiv: boolean; zwei_faktor_pflicht: boolean; }
 
 export async function neueSitzung(db: Db, benutzerId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
@@ -19,7 +19,7 @@ export async function neueSitzung(db: Db, benutzerId: string): Promise<string> {
 export async function benutzerZuToken(db: Db, token: string | undefined): Promise<Benutzer | null> {
   if (!token || token.length > 100) return null;
   const [b] = await db.query<Benutzer>(
-    `SELECT b.id, b.mandant_id, b.email, b.name, b.rolle, m.name AS mandant_name, m.demo AS mandant_demo
+    `SELECT b.id, b.mandant_id, b.email, b.name, b.rolle, b.passwort_wechsel, b.totp_aktiv, m.zwei_faktor_pflicht, m.name AS mandant_name, m.demo AS mandant_demo
        FROM sitzung s JOIN benutzer b ON b.id = s.benutzer_id JOIN mandant m ON m.id = b.mandant_id
       WHERE s.token_hash = $1 AND s.laeuft_ab_am > now() AND b.aktiv`, [hash(token)]);
   return b ?? null;

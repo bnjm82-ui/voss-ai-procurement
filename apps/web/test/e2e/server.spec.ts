@@ -160,3 +160,54 @@ test("Vergabeantrag und Preisspiegel-Export im Live-Ablauf", async ({ page }) =>
   expect(text).toContain("Datum, Unterschrift");
   expect(errs).toEqual([]);
 });
+
+test("Administration setzt ein Passwort zurück; die Person setzt danach ein eigenes", async ({ page, browser }) => {
+  const errs = fehler(page);
+  await login(page, "admin@demo.voss.ai", "/#/admin");
+  await page.goto("/#/admin");
+  await page.locator("#ulist tr", { hasText: "lesen@demo.voss.ai" }).getByRole("button", { name: "Passwort zurücksetzen" }).click();
+  await page.locator(".modal").getByRole("button", { name: "Zurücksetzen" }).click();
+  const start = (await page.locator(".startpw").textContent())!.trim();
+  expect(start).toHaveLength(14);
+  await page.locator(".modal").getByRole("button", { name: "Fertig" }).click();
+  await expect(page.locator("#ulist tr", { hasText: "lesen@demo.voss.ai" })).toContainText("Startpasswort");
+
+  const ctx = await browser.newContext(); const p2 = await ctx.newPage(); const errs2 = fehler(p2);
+  await p2.goto("/");
+  await p2.getByLabel("E-Mail").fill("lesen@demo.voss.ai");
+  await p2.getByLabel("Passwort").fill(start);
+  await p2.getByRole("button", { name: "Anmelden" }).click();
+  await expect(p2.locator("#view h3")).toContainText("Eigenes Passwort setzen");
+  await p2.getByLabel("Startpasswort").fill(start);
+  await p2.getByLabel("Neues Passwort").fill("lesen-neues-passwort");
+  await p2.getByRole("button", { name: "Speichern" }).click();
+  await expect(p2.locator(".userbox")).toBeVisible();
+  await expect(p2.locator("#view")).toContainText("Business-Apartments");
+  await ctx.close();
+  expect([...errs, ...errs2]).toEqual([]);
+});
+
+test("Zwei-Faktor-Anmeldung einrichten und damit anmelden", async ({ page, browser }) => {
+  const { code, aktuellerSchritt } = await import("../../../api/src/auth/totp");
+  const errs = fehler(page);
+  await login(page, "gl@demo.voss.ai", "/#/admin");
+  await page.goto("/#/admin");
+  await page.locator("#tfa").getByRole("button", { name: "Einrichten" }).click();
+  await expect(page.locator("#tfa .qr svg")).toBeVisible();
+  const geheim = (await page.locator("#tfageheim").textContent())!.replace(/\s/g, "");
+  await page.locator("#tfaform input").fill(code(geheim, aktuellerSchritt()));
+  await page.locator("#tfaform").getByRole("button", { name: "Aktivieren" }).click();
+  await expect(page.locator("#tfa")).toContainText("aktiv");
+
+  const ctx = await browser.newContext(); const p2 = await ctx.newPage();
+  await p2.goto("/");
+  await p2.getByLabel("E-Mail").fill("gl@demo.voss.ai");
+  await p2.getByLabel("Passwort").fill(DEMO_PASSWORT);
+  await p2.getByRole("button", { name: "Anmelden" }).click();
+  await expect(p2.getByLabel("Code aus der Authenticator-App")).toBeVisible();
+  await p2.getByLabel("Code aus der Authenticator-App").fill(code(geheim, aktuellerSchritt() + 1));
+  await p2.getByRole("button", { name: "Anmelden" }).click();
+  await expect(p2.locator(".userbox")).toContainText("Gabriela Leitner");
+  await ctx.close();
+  expect(errs).toEqual([]);
+});

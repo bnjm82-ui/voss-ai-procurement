@@ -11,6 +11,7 @@ export function anmelden(): Promise<void> {
       <h1>Anmelden</h1>
       <label>E-Mail<input name="email" type="email" autocomplete="username" required autofocus></label>
       <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
+      <label id="codefeld" hidden>Code aus der Authenticator-App<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"></label>
       <p class="err" id="loginerr" role="alert"></p>
       <button class="btn pri" type="submit">Anmelden</button>
     </form>`;
@@ -21,10 +22,18 @@ export function anmelden(): Promise<void> {
       const fd = new FormData(form);
       err.textContent = "";
       try {
-        await api("POST", "/api/auth/login", { email: fd.get("email"), passwort: fd.get("passwort") });
+        const code = String(fd.get("code") ?? "").trim();
+        await api("POST", "/api/auth/login", { email: fd.get("email"), passwort: fd.get("passwort"), ...(code ? { code } : {}) });
         box.remove();
         resolve();
       } catch (x) {
+        if (x instanceof ApiFehler && x.daten?.zweiFaktor) {
+          const feld = box.querySelector<HTMLElement>("#codefeld")!;
+          const neu = feld.hidden;
+          feld.hidden = false;
+          feld.querySelector("input")!.focus();
+          if (neu) return;
+        }
         err.innerHTML = esc(x instanceof ApiFehler && x.status === 429 ? "Zu viele Versuche. Bitte eine Minute warten." : x instanceof Error ? x.message : "Anmeldung fehlgeschlagen");
       }
     });

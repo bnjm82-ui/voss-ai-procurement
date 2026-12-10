@@ -1,6 +1,6 @@
 /** Zugriff auf die Server-API. Schreibende Anfragen tragen den Header x-voss (CSRF-Schutz). */
 export class ApiFehler extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public daten: Record<string, unknown> | null = null) { super(message); }
 }
 
 export async function api<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
@@ -12,12 +12,13 @@ export async function api<T = unknown>(method: string, url: string, body?: unkno
   });
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
-  if (!r.ok) throw new ApiFehler(r.status, data?.fehler ?? `Fehler ${r.status}`);
+  if (!r.ok) throw new ApiFehler(r.status, data?.fehler ?? `Fehler ${r.status}`, data);
   return data as T;
 }
 
 export interface Ich {
   id: string; email: string; name: string; rolle: string; rolleText: string;
   mandant: { id: string; name: string; demo: boolean };
+  passwortWechsel: boolean; zweiFaktor: boolean; zweiFaktorPflicht: boolean;
   rechte: { importieren: boolean; projekte: boolean; regelwerk: boolean; audit: boolean; benutzer: boolean };
 }

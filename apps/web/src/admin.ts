@@ -1,12 +1,13 @@
 /** Ansicht "Verwaltung": eigenes Konto, Benutzer und Rollen, Prüfprotokoll. */
 import { api, type Ich } from "./api";
-import { esc, meldung } from "./ui";
+import { zweiFaktorBereich } from "./konto";
+import { bestaetige, esc, meldung } from "./ui";
 
 const ROLLEN: [string, string][] = [["geschaeftsleitung", "Geschäftsleitung"], ["einkaufsleitung", "Einkaufsleitung"], ["einkauf", "Einkauf"], ["lesen", "Nur lesen"], ["admin", "Administration"]];
 const rolleText = (r: string) => ROLLEN.find(x => x[0] === r)?.[1] ?? r;
 const zeit = (z: string) => new Date(z).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "medium" });
 
-interface BenutzerZeile { id: string; email: string; name: string; rolle: string; aktiv: boolean; }
+interface BenutzerZeile { id: string; email: string; name: string; rolle: string; aktiv: boolean; totp_aktiv: boolean; passwort_wechsel: boolean; }
 interface AuditZeile { id: number; zeit: string; aktion: string; objekt: string; details: Record<string, unknown>; benutzer: string | null; hash: string; }
 
 const AKTION: Record<string, string> = {
@@ -14,6 +15,8 @@ const AKTION: Record<string, string> = {
   "entscheid.freigabe": "Vergabe freigegeben", "entscheid.verhandeln": "Zurück an Verhandlung", "entscheid.ablehnen": "Vergabe abgelehnt",
   "regelwerk.geaendert": "Regelwerk geändert", "bieter.importiert": "Bieterliste importiert", "lv.importiert": "LV importiert",
   "angebot.eingelesen": "Angebot eingelesen", "angebot.entfernt": "Angebot entfernt", "ki.analyse": "KI-Analyse", "ki.budget": "KI-Budget geändert",
+  "2fa.aktiviert": "Zwei-Faktor eingerichtet", "2fa.deaktiviert": "Zwei-Faktor ausgeschaltet", "2fa.zurueckgesetzt": "Zwei-Faktor zurückgesetzt",
+  "passwort.zurueckgesetzt": "Passwort zurückgesetzt", "mandant.geaendert": "Mandant geändert", "mandant.exportiert": "Datenexport",
   "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen"
 };
@@ -32,6 +35,16 @@ function detailText(a: AuditZeile): string {
   return "";
 }
 
+function zeigeStartpasswort(name: string, pw: string) {
+  const box = document.createElement("div");
+  box.className = "modal";
+  box.innerHTML = `<div class="card" role="dialog" aria-modal="true"><h3>Startpasswort für ${esc(name)}</h3>
+    <p class="sub">Nur jetzt sichtbar. Geben Sie es der Person auf sicherem Weg weiter (nicht per gewöhnlicher E-Mail).</p>
+    <p><code class="startpw">${esc(pw)}</code></p><div class="row-end"><button class="btn pri" data-x>Fertig</button></div></div>`;
+  document.body.appendChild(box);
+  box.querySelector("[data-x]")!.addEventListener("click", () => box.remove());
+}
+
 export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }) {
   return () => ({
     title: "Verwaltung",
@@ -40,7 +53,8 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
       <div class="card"><h3>Mein Konto</h3><p class="sub">${esc(ich.name)} · ${esc(ich.email)} · <b>${esc(ich.rolleText)}</b></p>
         <form id="pwform" class="form"><label>Bisheriges Passwort<input type="password" name="alt" autocomplete="current-password" required></label>
         <label>Neues Passwort (mind. 10 Zeichen)<input type="password" name="neu" minlength="10" autocomplete="new-password" required></label>
-        <button class="btn pri sm">Passwort ändern</button></form></div>
+        <button class="btn pri sm">Passwort ändern</button></form>
+        <h4 style="margin-top:18px">Zwei-Faktor-Anmeldung</h4><div id="tfa"></div></div>
       <div class="card"><h3>Rollen und Freigaben</h3><p class="sub">Wer darf was</p><table><tbody>
         <tr><td><b>Stufe A</b></td><td class="muted">Einkauf bestätigt die autonome Vergabe des Agenten</td></tr>
         <tr><td><b>Stufe B</b></td><td class="muted">Einkaufsleitung oder Geschäftsleitung gibt frei</td></tr>
@@ -51,17 +65,29 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         <tr><td><b>Benutzer</b></td><td class="muted">Administration (entscheidet selbst nie über Vergaben)</td></tr></tbody></table></div></div>
       ${projekte?.html ?? ""}
       ${ich.rechte.benutzer ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>Benutzer</h3><p class="sub">Konten im Mandanten ${esc(ich.mandant.name)}</p></div></div>
-        <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead><tbody id="ulist"><tr><td colspan="4" class="muted">Lädt …</td></tr></tbody></table></div>
+        <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th>Sicherheit</th></tr></thead><tbody id="ulist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div>
         <form id="uform" class="form inline"><input name="name" placeholder="Name" required maxlength="120"><input name="email" type="email" placeholder="E-Mail" required>
           <select name="rolle" class="sel">${ROLLEN.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select>
-          <input name="passwort" type="password" placeholder="Startpasswort (mind. 10 Zeichen)" minlength="10" autocomplete="new-password" required><button class="btn pri sm">Benutzer anlegen</button></form></div>` : ""}
+          <input name="passwort" type="password" placeholder="Startpasswort (mind. 10 Zeichen)" minlength="10" autocomplete="new-password" required><button class="btn pri sm">Benutzer anlegen</button></form></div>
+      <div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>Mandant ${esc(ich.mandant.name)}</h3><p class="sub">Sicherheit und Daten</p></div></div>
+        <label class="nw"><input type="checkbox" id="tfapflicht" ${ich.zweiFaktorPflicht ? "checked" : ""}> Zwei-Faktor-Anmeldung für alle Benutzer verlangen</label>
+        <p class="sub" style="margin-top:12px">Vollständiger Export aller Daten des Mandanten (Projekte, Pakete, LV, Bieter, Entscheide, Angebote, KI-Läufe, Prüfprotokoll) als JSON, z. B. für eigene Archivierung oder beim Wechsel des Anbieters. Passwörter und Schlüssel sind nicht enthalten.</p>
+        <a class="btn sm" href="/api/mandant/export" download>Alle Daten exportieren</a></div>` : ""}
       ${ich.rechte.audit ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>KI-Agenten</h3><p class="sub" id="kistatus">${kiAktiv ? "Claude ist angebunden." : "Kein KI-Zugang eingerichtet: Agenten arbeiten regelbasiert. Für Claude den Schlüssel ANTHROPIC_API_KEY auf dem Server setzen."}</p></div>
         ${ich.rechte.regelwerk ? `<form id="budgetform" class="form inline" style="margin:0"><input name="budget" type="number" min="0" step="1" placeholder="Monatsbudget USD (leer = unbegrenzt)"><button class="btn sm">Budget speichern</button></form>` : ""}</div>
         <div class="tbl" style="max-height:320px"><table><thead><tr><th>Zeit</th><th>Person</th><th>BKP</th><th>Aufgabe</th><th>Modell</th><th>Status</th><th class="r">Tokens</th><th class="r">USD</th></tr></thead><tbody id="klist"><tr><td colspan="8" class="muted">Lädt …</td></tr></tbody></table></div></div>
-      <div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><span id="kette" class="tag">prüft …</span></div>
+      <div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><div class="row-end"><a class="btn sm" href="/api/audit/export.csv" download>Als CSV</a><span id="kette" class="tag">prüft …</span></div></div>
         <div class="tbl" style="max-height:560px"><table><thead><tr><th>Zeit</th><th>Person</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div></div>` : ""}`,
     mount() {
       projekte?.mount();
+      const tfa = document.querySelector<HTMLElement>("#tfa");
+      const zeichneTfa = () => { if (tfa) zweiFaktorBereich(tfa, ich, () => { zeichneTfa(); ladeAudit(); }); };
+      zeichneTfa();
+      document.querySelector<HTMLInputElement>("#tfapflicht")?.addEventListener("change", async e => {
+        const el = e.target as HTMLInputElement;
+        try { await api("PUT", "/api/mandant", { zwei_faktor_pflicht: el.checked }); ich.zweiFaktorPflicht = el.checked; meldung(el.checked ? "Zwei-Faktor ist jetzt Pflicht" : "Zwei-Faktor ist freiwillig"); ladeAudit(); }
+        catch (x) { el.checked = !el.checked; meldung((x as Error).message, "fehler"); }
+      });
       const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
       $("#pwform")?.addEventListener("submit", async e => {
         e.preventDefault();
@@ -74,7 +100,21 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         const tb = $("#ulist"); if (!tb) return;
         tb.innerHTML = L.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td>
           <td>${u.id === ich.id ? esc(rolleText(u.rolle)) : `<select class="sel" data-uid="${u.id}" data-f="rolle">${ROLLEN.map(r => `<option value="${r[0]}" ${r[0] === u.rolle ? "selected" : ""}>${r[1]}</option>`).join("")}</select>`}</td>
-          <td>${u.id === ich.id ? '<span class="tag okk">Sie</span>' : `<label class="nw"><input type="checkbox" data-uid="${u.id}" data-f="aktiv" ${u.aktiv ? "checked" : ""}> aktiv</label>`}</td></tr>`).join("");
+          <td>${u.id === ich.id ? '<span class="tag okk">Sie</span>' : `<label class="nw"><input type="checkbox" data-uid="${u.id}" data-f="aktiv" ${u.aktiv ? "checked" : ""}> aktiv</label>`}</td>
+          <td class="nw">${u.totp_aktiv ? '<span class="tag okk" title="Zwei-Faktor-Anmeldung aktiv">2FA</span> ' : ""}${u.passwort_wechsel ? '<span class="tag warn">Startpasswort</span> ' : ""}
+            ${u.id === ich.id ? "" : `<button class="btn sm" data-reset="${u.id}" data-name="${esc(u.name)}">Passwort zurücksetzen</button>${u.totp_aktiv ? ` <button class="btn sm" data-tfareset="${u.id}" data-name="${esc(u.name)}">2FA zurücksetzen</button>` : ""}`}</td></tr>`).join("");
+        tb.querySelectorAll<HTMLElement>("[data-reset]").forEach(btn => btn.addEventListener("click", async () => {
+          if (!(await bestaetige(`Passwort von ${btn.dataset.name} zurücksetzen?`, "Alle Sitzungen der Person werden beendet. Sie erhalten ein Startpasswort, das die Person bei der nächsten Anmeldung ersetzen muss.", "Zurücksetzen"))) return;
+          try {
+            const r = await api<{ startpasswort: string }>("PATCH", `/api/benutzer/${btn.dataset.reset}`, { passwort_zuruecksetzen: true });
+            zeigeStartpasswort(btn.dataset.name!, r.startpasswort); ladeBenutzer(); ladeAudit();
+          } catch (x) { meldung((x as Error).message, "fehler"); }
+        }));
+        tb.querySelectorAll<HTMLElement>("[data-tfareset]").forEach(btn => btn.addEventListener("click", async () => {
+          if (!(await bestaetige(`Zwei-Faktor von ${btn.dataset.name} zurücksetzen?`, "Zum Beispiel bei verlorenem Telefon. Die Person meldet sich danach nur mit Passwort an und richtet die App neu ein.", "Zurücksetzen"))) return;
+          try { await api("PATCH", `/api/benutzer/${btn.dataset.tfareset}`, { zwei_faktor_zuruecksetzen: true }); meldung("Zwei-Faktor zurückgesetzt"); ladeBenutzer(); ladeAudit(); }
+          catch (x) { meldung((x as Error).message, "fehler"); }
+        }));
         tb.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-uid]").forEach(el => el.addEventListener("change", async () => {
           const body = el.dataset.f === "aktiv" ? { aktiv: (el as HTMLInputElement).checked } : { rolle: el.value };
           try { await api("PATCH", `/api/benutzer/${el.dataset.uid}`, body); meldung("Gespeichert"); ladeAudit(); }
