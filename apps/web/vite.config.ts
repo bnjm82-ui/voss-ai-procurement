@@ -23,7 +23,8 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_opts, bundle) {
       const dateien = ["./", ...Object.keys(bundle), ...oeffentlicheDateien(fileURLToPath(new URL("./public", import.meta.url)))]
-        .filter(f => !f.endsWith(".map") && f !== "sw.js");
+        // IFC-Viewer (WebAssembly) und Beispielmodell erst bei Gebrauch speichern, damit die Installation leicht bleibt
+        .filter(f => !f.endsWith(".map") && f !== "sw.js" && !/\.(wasm|ifc)$|(^|\/)viewer-[^/]*\.js$/.test(f));
       const inhalt = Object.values(bundle).map(b => ("code" in b ? b.code : String(b.source))).join("");
       const version = createHash("sha256").update(dateien.join("\n") + inhalt).digest("hex").slice(0, 12);
       this.emitFile({ type: "asset", fileName: "sw.js", source: swQuelle(version, dateien) });

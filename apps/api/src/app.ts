@@ -15,6 +15,9 @@ import { kiRouten } from "./routes/ki.js";
 import { kundenalltagRouten } from "./routes/kundenalltag.js";
 import { projektRouten } from "./routes/projekte.js";
 import { erstelleKi, type KiDienst } from "./ki/dienst.js";
+import { schnittstellenRouten } from "./routes/schnittstellen.js";
+import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstellen/mail.js";
+import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 import { erstellePush, type PushDienst } from "./push.js";
 import { handyRouten } from "./routes/handy.js";
 
@@ -31,6 +34,10 @@ export interface Konfig {
   ki?: KiDienst;
   /** Nur hinter einem eigenen Reverse-Proxy setzen, sonst lässt sich die IP fälschen (Login-Bremse) */
   vertraueProxy?: boolean;
+  /** Mailserver für Benachrichtigungen (Standard: keiner, Mails nur im Postausgang) */
+  mail?: MailVersand;
+  /** Quelle für öffentliche Ausschreibungen (Standard: Demo-Daten) */
+  simap?: SimapQuelle;
   /** Öffentliche Adresse der App (z. B. https://app.voss.ai): Grundlage für Passkeys; ohne Angabe aus der Anfrage abgeleitet */
   appUrl?: string;
   /** Push-Mitteilungen (Standard: Web Push mit VAPID) */
@@ -39,7 +46,7 @@ export interface Konfig {
 
 declare module "fastify" {
   interface FastifyRequest { benutzer: Benutzer | null; }
-  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; push: PushDienst; }
+  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; push: PushDienst; mail: Benachrichtigung; simap: SimapQuelle; }
 }
 
 export class Fehler extends Error {
@@ -62,6 +69,8 @@ export async function baueApp(k: Konfig) {
   app.decorate("db", k.db);
   app.decorate("konfig", k);
   app.decorate("ki", k.ki ?? erstelleKi());
+  app.decorate("mail", new Benachrichtigung(k.db, k.mail ?? ohneVersand(), k.appUrl ?? ""));
+  app.decorate("simap", k.simap ?? simapDemo());
   app.decorate("push", k.push ?? erstellePush(k.db));
   app.decorateRequest("benutzer", null);
 
@@ -69,7 +78,8 @@ export async function baueApp(k: Konfig) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // WebAssembly für den IFC-Viewer (web-ifc); erlaubt kein eval() für JavaScript
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         // Die Cockpit-Ansichten setzen Stile direkt im HTML
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "blob:"],
@@ -105,6 +115,7 @@ export async function baueApp(k: Konfig) {
   await app.register(apiRouten, { prefix: "/api" });
   await app.register(kiRouten, { prefix: "/api" });
   await app.register(projektRouten, { prefix: "/api" });
+  await app.register(schnittstellenRouten, { prefix: "/api" });
   await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {

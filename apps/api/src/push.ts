@@ -3,6 +3,7 @@
  * Apple, Google oder Mozilla leiten nur weiter. Bewusst knapp: BKP, Bezeichnung und Stufe, keine Beträge.
  * Die VAPID-Schlüssel kommen aus VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY oder werden einmalig erzeugt und in der Datenbank abgelegt.
  */
+import { t, type Sprache } from "./sprache.js";
 import webpush from "web-push";
 import { darfEntscheiden, type Rolle } from "./auth/rollen.js";
 import type { Stufe } from "@voss/core";
@@ -47,13 +48,13 @@ export function erstellePush(db: Db, env: NodeJS.ProcessEnv = process.env): Push
 }
 
 /** Schickt eine Mitteilung an alle Geräte der gewählten Benutzer des Mandanten; abgelaufene Abos werden entfernt. */
-export async function benachrichtige(db: Db, push: PushDienst, x: { mandantId: string; nachricht: PushNachricht; fuer: (b: { id: string; rolle: Rolle }) => boolean }): Promise<number> {
-  const abos = await db.query<{ id: string; benutzer_id: string; rolle: Rolle; endpoint: string; p256dh: string; auth: string }>(
-    `SELECT a.id, a.benutzer_id, b.rolle, a.endpoint, a.p256dh, a.auth FROM push_abo a JOIN benutzer b ON b.id = a.benutzer_id
+export async function benachrichtige(db: Db, push: PushDienst, x: { mandantId: string; nachricht: PushNachricht | ((s: Sprache) => PushNachricht); fuer: (b: { id: string; rolle: Rolle }) => boolean }): Promise<number> {
+  const abos = await db.query<{ id: string; benutzer_id: string; rolle: Rolle; endpoint: string; p256dh: string; auth: string; sprache: Sprache }>(
+    `SELECT a.id, a.benutzer_id, b.rolle, b.sprache, a.endpoint, a.p256dh, a.auth FROM push_abo a JOIN benutzer b ON b.id = a.benutzer_id
       WHERE a.mandant_id = $1 AND b.aktiv`, [x.mandantId]);
   let gesendet = 0;
   for (const a of abos.filter(a => x.fuer({ id: a.benutzer_id, rolle: a.rolle }))) {
-    const r = await push.sende({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, x.nachricht);
+    const r = await push.sende({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, typeof x.nachricht === "function" ? x.nachricht(a.sprache) : x.nachricht);
     if (r === "ok") gesendet++;
     if (r === "abgelaufen") await db.query("DELETE FROM push_abo WHERE id = $1", [a.id]);
   }
@@ -65,5 +66,5 @@ export const neueFreigabe = (db: Db, push: PushDienst, x: { mandantId: string; a
   benachrichtige(db, push, {
     mandantId: x.mandantId,
     fuer: b => b.id !== x.ausser && darfEntscheiden(b.rolle, x.stufe),
-    nachricht: { titel: `Freigabe wartet · Stufe ${"ABC"[x.stufe]}`, text: `BKP ${x.bkp} ${x.bezeichnung}: Empfehlung liegt vor. Jetzt prüfen und entscheiden.`, url: `#/freigaben?k=${encodeURIComponent(x.bkp)}&p=${x.projektId}`, tag: `freigabe-${x.projektId}-${x.bkp}` }
+    nachricht: s => ({ titel: t(s, "Freigabe wartet · Stufe {s}", { s: "ABC"[x.stufe]! }), text: t(s, "BKP {k} {n}: Empfehlung liegt vor. Jetzt prüfen und entscheiden.", { k: x.bkp, n: x.bezeichnung }), url: `#/freigaben?k=${encodeURIComponent(x.bkp)}&p=${x.projektId}`, tag: `freigabe-${x.projektId}-${x.bkp}` })
   });

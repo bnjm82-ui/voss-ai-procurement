@@ -4,9 +4,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere } from "../audit.js";
+import { darfEntscheiden } from "../auth/rollen.js";
 import { ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk, type PaketMitId } from "../daten.js";
 import type { Db } from "../db/index.js";
-import { sprache } from "../sprache.js";
+import { sprache, t } from "../sprache.js";
 import { KiFehler, type KiErgebnis } from "../ki/dienst.js";
 import { neueFreigabe } from "../push.js";
 
@@ -230,6 +231,14 @@ export async function kiRouten(app: FastifyInstance) {
     const vergeben = (await db.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length > 0;
     if (!vergeben) neueFreigabe(db, app.push, { mandantId: b.mandant_id, ausser: b.id, bkp, bezeichnung: p.n, stufe: f.l, projektId: pid })
       .catch(e => req.log.warn({ err: e }, "Push-Mitteilung fehlgeschlagen"));
+    // Wer auf dieser Stufe entscheidet, erfährt per E-Mail, dass eine Freigabe wartet
+    try {
+      const rollen = (["einkauf", "einkaufsleitung", "geschaeftsleitung"] as const).filter(r => darfEntscheiden(r, f.l)).slice(0, 1);
+      const an = await app.mail.empfaenger(b.mandant_id, [...rollen], b.id);
+      const [pr] = await db.query<{ name: string }>("SELECT name FROM projekt WHERE id = $1", [pid]);
+      await app.mail.melde(b.mandant_id, an, "freigabe.wartet", e => t(e.sprache, "Freigabe wartet: BKP {k} {n} (Stufe {s})", { k: bkp, n: p.n, s: STUFE[f.l] }),
+        e => `${t(e.sprache, "Guten Tag {n}", { n: e.name })}\n\n${t(e.sprache, "{p}: Für BKP {k} {n} liegt die Analyse vor.", { p: pr?.name ?? t(e.sprache, "Projekt"), k: bkp, n: p.n })}\n${t(e.sprache, "Empfehlung")}: ${erg.daten.empfehlung.bieter}\n${t(e.sprache, "Freigabestufe {s}", { s: STUFE[f.l] })}${f.f.length ? `, ${t(e.sprache, "ausgelöste Regeln")}: ${f.f.join(", ")}` : ""}.\n\n${t(e.sprache, "Bitte im Cockpit prüfen und entscheiden.")}${app.mail.appUrl ? `\n${app.mail.appUrl}` : ""}`);
+    } catch (e) { req.log.warn({ err: e }, "Benachrichtigung fehlgeschlagen"); }
     return { bkp, ergebnis: erg.daten, modell: erg.modell, simuliert: erg.simuliert, erstellt_am: new Date().toISOString(), quelle: m.quelle };
   });
 }

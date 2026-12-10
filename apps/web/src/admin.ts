@@ -20,6 +20,8 @@ const AKTION: Record<string, string> = {
   "passwort.zurueckgesetzt": "Passwort zurückgesetzt", "mandant.geaendert": "Mandant geändert", "mandant.exportiert": "Datenexport",
   "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen",
+  "export.erp": "Bestellungen exportiert", "schnittstellen.erp": "Export-Einstellungen geändert",
+  "ausschreibung.gemerkt": "Ausschreibung gemerkt", "ausschreibung.entfernt": "Ausschreibung entfernt",
   "mandant.stammdaten": "Firmendaten geändert", "einrichtung.rollen": "Rollen und Freigaben geprüft", "support.anfrage": "Support-Anfrage gestellt", "support.status": "Support-Anfrage aktualisiert"
 };
 
@@ -33,6 +35,7 @@ function detailText(a: AuditZeile): string {
   if (a.aktion === "benutzer.angelegt") return `${tr("Rolle")} ${rolleText(String(d.rolle))}`;
   if (a.aktion === "benutzer.geaendert") { const n = d.nachher as any; return `${tr("Rolle")} ${rolleText(n?.rolle)}, ${n?.aktiv ? tr("aktiv") : tr("deaktiviert")}`; }
   if (a.aktion === "pakete.importiert") return `${tr("{a} neu, {b} aktualisiert", { a: d.neu, b: d.aktualisiert })}${(d.uebersprungen as string[])?.length ? ", " + tr("{n} vergeben (unverändert)", { n: (d.uebersprungen as string[]).length }) : ""}${d.fehler ? ", " + tr("{n} Fehler", { n: d.fehler }) : ""}`;
+  if (a.aktion === "export.erp") return `${d.format} · ${tr("{n} Bestellungen", { n: d.bestellungen })}`;
   if (typeof d.anzahl === "number") return tr("{n} Einträge", { n: d.anzahl });
   return "";
 }
@@ -47,7 +50,7 @@ function zeigeStartpasswort(name: string, pw: string) {
   box.querySelector("[data-x]")!.addEventListener("click", () => box.remove());
 }
 
-export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }) {
+export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }, schnittstellen?: { html: string; mount: () => void }) {
   return () => ({
     title: tr("Verwaltung"),
     crumb: `${ich.mandant.name}`,
@@ -67,6 +70,7 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         <tr><td><b>${tr("Projekte")}</b></td><td class="muted">${tr("Einkaufsleitung, Geschäftsleitung, Administration legen an und importieren Pakete")}</td></tr>
         <tr><td><b>${tr("Benutzer")}</b></td><td class="muted">${tr("Administration (entscheidet selbst nie über Vergaben)")}</td></tr></tbody></table></div></div>
       ${projekte?.html ?? ""}
+      ${schnittstellen?.html ?? ""}
       ${ich.rechte.benutzer ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>${tr("Benutzer")}</h3><p class="sub">${tr("Konten im Mandanten {m}", { m: esc(ich.mandant.name) })}</p></div></div>
         <div class="tbl"><table><thead><tr><th>${tr("Name")}</th><th>${tr("E-Mail")}</th><th>${tr("Rolle")}</th><th>${tr("Status")}</th><th>${tr("Sicherheit")}</th></tr></thead><tbody id="ulist"><tr><td colspan="5" class="muted">${tr("Lädt …")}</td></tr></tbody></table></div>
         <form id="uform" class="form inline"><input name="name" placeholder="${tr("Name")}" required maxlength="120"><input name="email" type="email" placeholder="${tr("E-Mail")}" required>
@@ -83,6 +87,7 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         <div class="tbl" style="max-height:560px"><table><thead><tr><th>${tr("Zeit")}</th><th>${tr("Person")}</th><th>${tr("Aktion")}</th><th>${tr("Objekt")}</th><th>${tr("Details")}</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">${tr("Lädt …")}</td></tr></tbody></table></div></div>` : ""}`,
     mount() {
       projekte?.mount();
+      schnittstellen?.mount();
       const tfa = document.querySelector<HTMLElement>("#tfa");
       const zeichneTfa = () => { if (tfa) zweiFaktorBereich(tfa, ich, () => { zeichneTfa(); ladeAudit(); }); };
       zeichneTfa();

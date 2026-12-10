@@ -72,3 +72,11 @@ a.btn{text-decoration:none}
 .tfa code,.startpw{font-size:15px;letter-spacing:.06em;user-select:all;word-break:break-all}
 .startpw{display:inline-block;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.08)}
 .login label[hidden]{display:none}
+
+/* IFC-Viewer (Gebäudemodell → Eigenes IFC) */
+#ifc3d{position:relative}
+#ifc3d.hover{outline:2px dashed var(--acc, #ff6a13);outline-offset:-6px}
+#ifc3d.laedt{cursor:progress;opacity:.7}
+.ifc-leer{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.ifc-leer p{margin:0;max-width:440px}
+#ifcside tr.on td{background:var(--s2)}
