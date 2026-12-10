@@ -1,0 +1,26 @@
+# Lokaler Betrieb wie in Produktion: docker compose up --build, dann http://localhost:3000
+# DEMO_PASSWORT legt beim ersten Start einen Demo-Mandanten mit dem fiktiven Referenzszenario an.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: voss
+      POSTGRES_USER: voss
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD setzen}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voss -d voss"]
+      interval: 5s
+      retries: 10
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://voss:${POSTGRES_PASSWORD}@db:5432/voss
+      DEMO_PASSWORT: ${DEMO_PASSWORT:-}
+      # Ohne HTTPS-Proxy davor lokal auf 0 lassen; in Produktion hinter TLS auf 1
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    ports: ["3000:3000"]
+volumes:
+  pgdata:

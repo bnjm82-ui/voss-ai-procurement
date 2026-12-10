@@ -1,0 +1,27 @@
+{
+  "name": "voss-ai-procurement",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Voss AI Procurement: KI-gestützte Beschaffung im Bau (BKP, SIA 118) mit menschlicher Freigabe",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @voss/web",
+    "dev:api": "DEMO_PASSWORT=${DEMO_PASSWORT:-demo-passwort} npm run dev -w @voss/api",
+    "build": "npm run build -w @voss/web",
+    "start": "npm run start -w @voss/api",
+    "preview": "npm run preview -w @voss/web",
+    "test": "vitest run",
+    "test:e2e": "npm run test:e2e -w @voss/web",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.0"
+  }
+}
