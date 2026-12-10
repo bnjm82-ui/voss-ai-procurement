@@ -17,7 +17,7 @@ npm run icons -w @voss/desktop          # Symbole neu aus apps/web/public/icons/
 ```
 Voraussetzungen: Rust (stable). Linux zusätzlich `libwebkit2gtk-4.1-dev librsvg2-dev libappindicator3-dev`.
 
-Die CI (`.github/workflows/desktop.yml`) baut bei Änderungen sowie auf Knopfdruck (Actions → Desktop-App → Run workflow) und bei Versions-Tags `v*`:
+Die CI (`.github/workflows/desktop.yml`) baut bei Änderungen auf main, auf Knopfdruck (Actions → Desktop-App → Run workflow) und bei Versions-Tags `v*`. In Pull Requests baut sie nur Windows und Linux, weil GitHub Mac-Rechner oft erst nach langer Wartezeit oder gar nicht zuteilt. Bricht der Mac-Job deshalb ab, startet `desktop-nochmal.yml` ihn automatisch bis zu zweimal neu (nur bei fehlendem Rechner, nie bei echten Build-Fehlern).
 - Windows: `.msi` und `-setup.exe`
 - macOS: `.dmg` (Universal: Apple Silicon und Intel)
 - Linux: `.deb`, `.rpm`, `.AppImage`

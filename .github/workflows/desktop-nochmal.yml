@@ -1,0 +1,27 @@
+name: Desktop-App erneut versuchen
+# Findet GitHub für den Mac-Build keinen Rechner, bricht der Job nach rund 15 Minuten ab
+# ("not acquired by Runner"). Dann die fehlgeschlagenen Jobs automatisch neu starten, höchstens zweimal.
+on:
+  workflow_run:
+    workflows: ["Desktop-App"]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  nochmal:
+    if: github.event.workflow_run.event != 'pull_request' && contains(fromJSON('["failure","cancelled","timed_out"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nur bei fehlendem Runner neu starten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Echte Build-Fehler nicht wiederholen: nur Jobs, die ohne einen einzigen Schritt abgebrochen wurden
+          OHNE_RUNNER=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.conclusion == "cancelled" and ((.steps // []) | length) == 0)] | length')
+          ECHTE_FEHLER=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '[.jobs[] | select(.conclusion == "failure")] | length')
+          echo "ohne Runner: $OHNE_RUNNER, echte Fehler: $ECHTE_FEHLER"
+          if [ "$OHNE_RUNNER" -gt 0 ] && [ "$ECHTE_FEHLER" -eq 0 ]; then
+            gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs"
+          fi

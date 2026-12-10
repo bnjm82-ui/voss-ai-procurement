@@ -2,26 +2,35 @@ name: Desktop-App
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: ["apps/desktop/**", "apps/web/**", "packages/**", ".github/workflows/desktop.yml"]
   pull_request:
     paths: ["apps/desktop/**", "apps/web/**", ".github/workflows/desktop.yml"]
 jobs:
+  # Mac-Runner sind bei GitHub knapp: In Pull Requests bauen nur Windows und Linux, damit ein
+  # PR nicht rot wird, weil kein Mac frei ist. Der Mac-Installer entsteht auf main, bei Tags und
+  # auf Knopfdruck; findet GitHub keinen Mac, startet desktop-nochmal.yml den Job erneut.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          WIN='{"os":"windows-latest","args":"","bundle":"apps/desktop/src-tauri/target/release/bundle"}'
+          LIN='{"os":"ubuntu-22.04","args":"--bundles deb,appimage,rpm","bundle":"apps/desktop/src-tauri/target/release/bundle"}'
+          MAC='{"os":"macos-15-intel","args":"--target universal-apple-darwin","bundle":"apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle"}'
+          if [ "$PR" = "true" ]; then echo "matrix=[$WIN,$LIN]" >> "$GITHUB_OUTPUT"; else echo "matrix=[$WIN,$LIN,$MAC]" >> "$GITHUB_OUTPUT"; fi
   build:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            args: ""
-            bundle: apps/desktop/src-tauri/target/release/bundle
-          # Intel-Mac: GitHub teilt ARM-Macs (macos-latest/macos-15) für dieses Konto derzeit nicht zu.
-          # Der Universal-Build läuft trotzdem auf Apple Silicon und Intel.
-          - os: macos-15-intel
-            args: "--target universal-apple-darwin"
-            bundle: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
-          - os: ubuntu-22.04
-            args: "--bundles deb,appimage,rpm"
-            bundle: apps/desktop/src-tauri/target/release/bundle
+        # Intel-Mac mit Universal-Build: läuft auf Apple Silicon und Intel
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
