@@ -14,6 +14,9 @@ import { authRouten } from "./routes/auth.js";
 import { kiRouten } from "./routes/ki.js";
 import { projektRouten } from "./routes/projekte.js";
 import { erstelleKi, type KiDienst } from "./ki/dienst.js";
+import { schnittstellenRouten } from "./routes/schnittstellen.js";
+import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstellen/mail.js";
+import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 
 export interface Konfig {
   db: Db;
@@ -28,11 +31,17 @@ export interface Konfig {
   ki?: KiDienst;
   /** Nur hinter einem eigenen Reverse-Proxy setzen, sonst lässt sich die IP fälschen (Login-Bremse) */
   vertraueProxy?: boolean;
+  /** Mailserver für Benachrichtigungen (Standard: keiner, Mails nur im Postausgang) */
+  mail?: MailVersand;
+  /** Adresse der Web-App für Links in E-Mails */
+  appUrl?: string;
+  /** Quelle für öffentliche Ausschreibungen (Standard: Demo-Daten) */
+  simap?: SimapQuelle;
 }
 
 declare module "fastify" {
   interface FastifyRequest { benutzer: Benutzer | null; }
-  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; }
+  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; mail: Benachrichtigung; simap: SimapQuelle; }
 }
 
 export class Fehler extends Error {
@@ -54,6 +63,8 @@ export async function baueApp(k: Konfig) {
   app.decorate("db", k.db);
   app.decorate("konfig", k);
   app.decorate("ki", k.ki ?? erstelleKi());
+  app.decorate("mail", new Benachrichtigung(k.db, k.mail ?? ohneVersand(), k.appUrl ?? ""));
+  app.decorate("simap", k.simap ?? simapDemo());
   app.decorateRequest("benutzer", null);
 
   await app.register(helmet, {
@@ -96,6 +107,7 @@ export async function baueApp(k: Konfig) {
   await app.register(apiRouten, { prefix: "/api" });
   await app.register(kiRouten, { prefix: "/api" });
   await app.register(projektRouten, { prefix: "/api" });
+  await app.register(schnittstellenRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }

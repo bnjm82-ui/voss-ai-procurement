@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere } from "../audit.js";
+import { darfEntscheiden } from "../auth/rollen.js";
 import { ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk, type PaketMitId } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { KiFehler, type KiErgebnis } from "../ki/dienst.js";
@@ -223,6 +224,14 @@ export async function kiRouten(app: FastifyInstance) {
     const info = Object.fromEntries(m.bid.map(x => [x.name, `${x.b.ort || "Ort unbekannt"}, Bewertung ${x.b.rating}/5, ${x.b.praeq ? "präqualifiziert" : "nicht präqualifiziert"}${x.b.neu ? ", neuer Lieferant" : ""}`]));
     const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: p.id, benutzer: b.id, art: "analyse" }, () => ki.analysiere(m, { stufe: STUFE[f.l], regeln: f.f, bieterInfo: info }));
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.analyse", objekt: `BKP ${bkp}`, details: { empfehlung: erg.daten.empfehlung.bieter, quelle: m.quelle, ki: erg.simuliert ? "regelbasiert" : erg.modell, kosten_usd: Math.round(erg.kostenUsd * 10000) / 10000 } }));
+    // Wer auf dieser Stufe entscheidet, erfährt per E-Mail, dass eine Freigabe wartet
+    try {
+      const rollen = (["einkauf", "einkaufsleitung", "geschaeftsleitung"] as const).filter(r => darfEntscheiden(r, f.l)).slice(0, 1);
+      const an = await app.mail.empfaenger(b.mandant_id, [...rollen], b.id);
+      const [pr] = await db.query<{ name: string }>("SELECT name FROM projekt WHERE id = $1", [pid]);
+      await app.mail.melde(b.mandant_id, an, "freigabe.wartet", `Freigabe wartet: BKP ${bkp} ${p.n} (Stufe ${STUFE[f.l]})`,
+        e => `Guten Tag ${e.name}\n\n${pr?.name ?? "Projekt"}: Für BKP ${bkp} ${p.n} liegt die Analyse vor.\nEmpfehlung: ${erg.daten.empfehlung.bieter}\nFreigabestufe ${STUFE[f.l]}${f.f.length ? `, ausgelöste Regeln: ${f.f.join(", ")}` : ""}.\n\nBitte im Cockpit prüfen und entscheiden.${app.mail.appUrl ? `\n${app.mail.appUrl}` : ""}`);
+    } catch (e) { req.log.warn({ err: e }, "Benachrichtigung fehlgeschlagen"); }
     return { bkp, ergebnis: erg.daten, modell: erg.modell, simuliert: erg.simuliert, erstellt_am: new Date().toISOString(), quelle: m.quelle };
   });
 }
