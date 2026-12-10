@@ -15,12 +15,14 @@ import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
+import { installiereIfc } from "./ifc";
 
 const w = window as unknown as Record<string, unknown>;
 
 async function ladeAnsichten() {
   // Reihenfolge wie in Cockpit 2.0; die Ansichten lesen beim Laden die globalen Objekte
   await import("./legacy/bim.js");
+  installiereIfc();
   await import("./legacy/i18n.js");
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();

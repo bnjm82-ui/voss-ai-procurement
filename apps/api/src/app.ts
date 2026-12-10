@@ -71,7 +71,8 @@ export async function baueApp(k: Konfig) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        // WebAssembly für den IFC-Viewer (web-ifc); erlaubt kein eval() für JavaScript
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         // Die Cockpit-Ansichten setzen Stile direkt im HTML
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", "data:", "blob:"],

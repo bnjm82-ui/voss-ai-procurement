@@ -36,6 +36,15 @@ Die Agenten nutzen die Claude-API (Modell `claude-opus-5-5`, strukturierte Ausga
 - **Bestangebot**: Sobald Angebote eingelesen sind, gilt der Betrag des bestplatzierten Bieters als Angebot des Pakets; damit folgt die Freigabestufe dem echten Wert.
 - **Exporte**: Preisspiegel je Paket und alle Vergaben eines Projekts als CSV (Excel-tauglich, gegen Formel-Einschleusung geschützt); Vergabeantrag je Paket zum Drucken oder als PDF (Browser-Druck) mit Vergleich, Analyse, bisherigen Entscheiden und Unterschriftsfeldern.
 
+## Schnittstellen
+
+Alles in der Verwaltung unter „Schnittstellen“, Details in [docs/SCHNITTSTELLEN.md](docs/SCHNITTSTELLEN.md).
+
+- **Abacus und SAP**: freigegebene Vergaben als Bestellungen exportieren: Abacus (CSV), SAP (CSV mit den Feldern EKKO/EKPO) und SAP-IDoc ORDERS05 (XML). Buchungskreis, Einkaufsorganisation, Werk, MWST usw. stellt die Geschäftsleitung einmal ein.
+- **E-Mail-Benachrichtigungen**: „Freigabe wartet“ an die zuständige Stufe nach jeder Analyse, „Vergabe entschieden“ an Einkauf und Einkaufsleitung. Versand über den eigenen Mailserver (SMTP); ohne Mailserver und im Demo-Mandanten nur im Postausgang. Jede Person kann Mails für sich abschalten.
+- **simap.ch**: öffentliche Ausschreibungen über die offizielle Lese-Schnittstelle von simap suchen, auf die Merkliste setzen und als Projekt anlegen. Kein Auslesen der Webseiten.
+- **Eigenes IFC-Modell** (Gebäudemodell → „Eigenes IFC“): IFC 2x3/4 im Browser öffnen, in 3D ansehen und die Bauteile den BKP-Paketen zuordnen (BKP-Klassifikation, Merkmal „BKP“ oder Vorschlag nach Bauteiltyp) mit Mengen aus dem Modell. Die Datei wird nicht hochgeladen. Ein fiktives Beispielmodell liegt bei (`npm run ifc-beispiel -w @voss/web` erzeugt es neu).
+
 ## Rollen und Freigaben
 
 | Rolle | Darf |
@@ -86,6 +95,9 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `ANTHROPIC_API_KEY` | schaltet die KI-Agenten und „Frag das Projekt“ über Claude ein (ohne: regelbasiert bzw. berechnet). Nur als Umgebungsvariable beim Hosting setzen, nie ins Repository |
 | `KI_MODELL` | anderes Claude-Modell, Standard `claude-opus-5-5` |
 | `KI` | `simulation` schaltet die KI trotz Schlüssel ab |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mailserver für Benachrichtigungen (ohne: nur Postausgang). `SMTP_SECURE=1` für TLS ab Verbindungsbeginn (Port 465); STARTTLS ist sonst Pflicht |
+| `APP_URL` | Adresse der Web-App für Links in E-Mails |
+| `SIMAP` | `demo` zeigt fiktive Ausschreibungen statt simap.ch (Standard: live, der Server braucht Zugriff auf www.simap.ch) |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
 
 Sicherheit: Zwei-Faktor-Anmeldung (Authenticator-App, je Mandant als Pflicht einstellbar), Passwort-Reset durch die Administration mit Einmal-Passwort, Datenexport je Mandant, Prüfprotokoll als CSV. Details: [docs/SICHERHEIT.md](docs/SICHERHEIT.md), [docs/DATENSCHUTZ.md](docs/DATENSCHUTZ.md), Betrieb mit Sicherung, Wiederherstellung und Notfällen: [docs/BETRIEB.md](docs/BETRIEB.md).
