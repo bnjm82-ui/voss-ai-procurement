@@ -6,6 +6,7 @@ import { adminView } from "./admin";
 import { angeboteKarte, type AngebotServer, type AnalyseServer } from "./angebote";
 import { api, type Ich } from "./api";
 import { oeffneProjekt, projektKarte, projektWahl, type ProjektKurz } from "./projekte";
+import { schnittstellenKarte } from "./schnittstellen";
 import { esc, frage, meldung } from "./ui";
 import { setzeServerFrage, type ServerAntwort } from "./cockpit/frag";
 import { HEUTE } from "./cockpit/kennzahlen";
@@ -125,7 +126,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
     $(".pill.fk")?.remove();
     const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
   }
-  V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId));
+  V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId), schnittstellenKarte(ich, projektId));
   // „Frag das Projekt“: mit KI-Zugang beantwortet Claude auf dem Server, sonst rechnet die Oberfläche selbst.
   verbindeKundenalltag(ich);
   setzeServerFrage(kiAktiv ? frageText => api<ServerAntwort>("POST", `/api/projekte/${projektId}/frage`, { frage: frageText, heute_kw: HEUTE }) : null);

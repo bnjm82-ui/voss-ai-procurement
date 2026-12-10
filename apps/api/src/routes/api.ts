@@ -115,6 +115,14 @@ export async function apiRouten(app: FastifyInstance) {
         details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null, bestaetigt, quelle } });
       return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art], bestaetigt, quelle };
     });
+    // Einkauf und Einkaufsleitung erfahren per E-Mail vom Entscheid (Bestellung auslösen bzw. neu verhandeln)
+    try {
+      const an = await app.mail.empfaenger(b.mandant_id, ["einkauf", "einkaufsleitung"], b.id);
+      const [pk] = await db.query<{ bezeichnung: string; name: string }>("SELECT p.bezeichnung, pr.name FROM paket p JOIN projekt pr ON pr.id = p.projekt_id WHERE p.projekt_id = $1 AND p.bkp = $2", [pid, bkp]);
+      const was = erg.text + (art === "freigabe" && erg.bieter_name ? ` an ${erg.bieter_name}${erg.betrag != null ? `, CHF ${Math.round(erg.betrag).toLocaleString("de-CH")}` : ""}` : "");
+      await app.mail.melde(b.mandant_id, an, `entscheid.${art}`, `BKP ${bkp} ${pk?.bezeichnung ?? ""}: ${erg.text}`,
+        e => `Guten Tag ${e.name}\n\n${pk?.name ?? "Projekt"}, BKP ${bkp} ${pk?.bezeichnung ?? ""}\n${was}\nStufe ${STUFE[erg.stufe]}, entschieden von ${b.name}.${begruendung ? `\nBegründung: ${begruendung}` : ""}${art === "freigabe" ? "\n\nDie Bestellung kann jetzt ausgelöst werden (Export für Abacus/SAP in der Verwaltung)." : ""}`);
+    } catch (e) { req.log.warn({ err: e }, "Benachrichtigung fehlgeschlagen"); }
     return reply.code(201).send(erg);
   });
 
@@ -204,9 +212,9 @@ export async function apiRouten(app: FastifyInstance) {
   app.get("/mandant/export", async (req, reply) => {
     const b = erfordere(req, "benutzer.verwalten");
     const m = [b.mandant_id];
-    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support] = await Promise.all([
-      db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht, stammdaten FROM mandant WHERE id = $1", m),
-      db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
+    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails] = await Promise.all([
+      db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht, stammdaten, schnittstellen FROM mandant WHERE id = $1", m),
+      db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, mail_benachrichtigung, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
       db.query("SELECT * FROM regelwerk WHERE mandant_id = $1", m),
       db.query("SELECT * FROM projekt WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM paket WHERE mandant_id = $1 ORDER BY projekt_id, bkp", m),
@@ -216,12 +224,14 @@ export async function apiRouten(app: FastifyInstance) {
       db.query("SELECT * FROM angebot WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM ki_lauf WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM audit_log WHERE mandant_id = $1 ORDER BY id", m),
-      db.query("SELECT * FROM support_ticket WHERE mandant_id = $1 ORDER BY erstellt_am", m)
+      db.query("SELECT * FROM support_ticket WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM ausschreibung WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM mail_ausgang WHERE mandant_id = $1 ORDER BY erstellt_am", m)
     ]);
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
     const datum = new Date().toISOString().slice(0, 10);
     return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
-      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support });
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails });
   });
 
   /* ---------- Benutzerverwaltung ---------- */

@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { baueApp } from "./app.js";
 import { connect, migrate } from "./db/index.js";
 import { seedDemo } from "./seed.js";
+import { smtpAusUmgebung } from "./schnittstellen/mail.js";
+import { simapAusUmgebung } from "./schnittstellen/simap.js";
 
 const env = process.env;
 const prod = env.NODE_ENV === "production";
@@ -28,9 +30,11 @@ const app = await baueApp({
   webDir: env.WEB_DIR ?? resolve(hier, "../../web/dist"),
   logger: true,
   vertraueProxy: env.TRUST_PROXY === "1",
+  mail: await smtpAusUmgebung(env),
+  simap: simapAusUmgebung(env),
   ...(env.APP_URL ? { appUrl: env.APP_URL } : {}),
   ...(env.LOGIN_LIMIT ? { loginLimit: Number(env.LOGIN_LIMIT) } : {})
 });
 const port = Number(env.PORT ?? 3000);
 await app.listen({ port, host: env.HOST ?? "0.0.0.0" });
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await app.close(); await db.close(); process.exit(0); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await app.mail.leeren(); await app.close(); await db.close(); process.exit(0); });

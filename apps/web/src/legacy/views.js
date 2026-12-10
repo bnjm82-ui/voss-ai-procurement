@@ -249,7 +249,7 @@
   const LEG = ["271", "221", "273", "281", "282", "251", "258", "90", "283", "228"];
   function vBim() {
     const st = VB.st, mg = VB.mengen();
-    const tabs = [["plan", "Grundrisse"], ["sec", "Schnitt"], ["elev", "Ansichten"], ["det", "Details"], ["3d", "3D-Modell"]];
+    const tabs = [["plan", "Grundrisse"], ["sec", "Schnitt"], ["elev", "Ansichten"], ["det", "Details"], ["3d", "3D-Modell"], ["ifc", "Eigenes IFC"]];
     let sheet = "", tools = "", side = "";
     const legend = `<div class="legend">${LEG.map(k => `<span class="chip" data-open="${k}"><i style="background:${VB.COL[k]}"></i>${k} ${VB.LBL[k]}</span>`).join("")}<span><i style="background:var(--d-bestand);border:1px solid #999"></i>Bestand</span></div>`;
     const colSw = `<label class="sw"><input type="checkbox" id="bcol" ${st.col ? "checked" : ""}> BKP-Farben</label>`;
@@ -274,6 +274,10 @@
       side = st.det === "boden" ? `<h3>Schichten</h3><p class="sub">von oben nach unten, mit BKP</p><table><tbody>${VB.BODEN[st.detVar].map(l => `<tr><td class="nw"><b>${l[1] === "Bestand" ? "Bestand" : "BKP " + l[1]}</b></td><td>${esc(l[2])}</td><td class="r nw">${l[0]} mm</td></tr>`).join("")}</tbody></table>`
         : st.det === "fassade" ? `<h3>Fensteranschluss</h3><p class="sub">Prinzip: innen dichter als aussen</p><div class="info"><span>Aussen</span><b>Kompriband, schlagregendicht</b><span>Innen</span><b>Dampfbremsband, luftdicht</b><span>Montage</span><b>in der Dämmebene, vor Beton</b><span>Storen</span><b>Kasten im Sturz, 280 mm</b><span>Fensterbank</span><b>Alu, Gefälle ≥ 3 %</b></div>`
           : `<h3>Fenster F1</h3><p class="sub">Leistungswerte für die Ausschreibung BKP 221</p><div class="info"><span>Uw</span><b>≤ 0,9 W/m²K</b><span>Glas</span><b>3-fach, 4/16/4/16/4</b><span>g-Wert</span><b>0,50</b><span>Schall</span><b>Rw ≥ 38 dB</b><span>Öffnung</span><b>Dreh-Kipp, Stulp</b></div><div style="margin-top:14px"><button class="btn sm" data-open="221">Ausschreibung BKP 221 öffnen →</button></div>`;
+    } else if (BM.tab === "ifc") {
+      tools = `<span class="muted" style="font-size:12px">Ziehen = drehen · Mausrad = zoomen · Klick = Bauteil</span>`;
+      sheet = `<div class="m3d" id="ifc3d"></div>`;
+      side = `<div id="ifcside"></div>`;
     } else {
       tools = `<div class="seg" id="b3f">${[["0", "EG"], ["1", "bis 1.OG"], ["2", "bis 2.OG"], ["3", "mit Dach"]].map(x => `<button data-u="${x[0]}" class="${st.upto == x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div><label class="sw">Geschosse auseinanderziehen <input type="range" id="bexp" min="0" max="6" step="0.2" value="${st.expl}"></label><label class="sw"><input type="checkbox" id="b3c" ${st.col3 ? "checked" : ""}> BKP-Farben</label><span class="muted" style="font-size:12px">Ziehen = drehen · Mausrad = zoomen</span>`;
       sheet = `<div class="m3d" id="m3d"></div>`;
@@ -281,8 +285,9 @@
     }
     const html = explain("Gebäudemodell.", "Pläne, Schnitte, Ansichten und Details werden aus einem einzigen Modell abgeleitet. Jede Farbe ist ein Beschaffungspaket nach BKP: ein Klick auf die Legende öffnet die zugehörige Ausschreibung. <b>Fiktive Beispielplanung, nicht für die Ausführung.</b>") +
       `<div class="tools"><div class="seg" id="btab">${tabs.map(x => `<button data-t="${x[0]}" class="${BM.tab === x[0] ? "on" : ""}">${x[1]}</button>`).join("")}</div><span class="sp" style="flex:1"></span>${tools}</div>
-      <div class="grid" style="grid-template-columns:1fr 300px;align-items:start"><div>${sheet}${BM.tab !== "det" ? legend : ""}</div><div class="card">${side}</div></div>`;
-    return { title: t("nav_bim"), crumb: "IFC-Referenzgebäude · fiktiv", html, mount() {
+      <div class="grid" style="grid-template-columns:1fr ${BM.tab === "ifc" ? 360 : 300}px;align-items:start"><div>${sheet}${BM.tab !== "det" && BM.tab !== "ifc" ? legend : ""}</div><div class="card">${side}</div></div>`;
+    return { title: t("nav_bim"), crumb: BM.tab === "ifc" ? "Eigenes IFC-Modell" : "IFC-Referenzgebäude · fiktiv", html, mount() {
+      if (BM.tab === "ifc" && window.VIFC) window.VIFC.mount($("#ifc3d"), $("#ifcside"));
       if (BM.tab === "3d") requestAnimationFrame(() => { const h = $("#m3d"); if (!window.THREE) { h.innerHTML = '<p style="padding:20px">3D braucht WebGL.</p>'; return; } const R = VB.init3d(h); if (R) { VB.place3d(); if (!document.body.classList.contains("shot")) { const spin = () => { if (!$("#m3d") || !VB.R3) return; if (VB.R3.spin < 220) { VB.R3.yaw += 0.004; VB.R3.spin++; VB.draw3d(); requestAnimationFrame(spin); } }; spin(); } } });
     } };
   }

@@ -19,6 +19,8 @@ const AKTION: Record<string, string> = {
   "passwort.zurueckgesetzt": "Passwort zurückgesetzt", "mandant.geaendert": "Mandant geändert", "mandant.exportiert": "Datenexport",
   "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen",
+  "export.erp": "Bestellungen exportiert", "schnittstellen.erp": "Export-Einstellungen geändert",
+  "ausschreibung.gemerkt": "Ausschreibung gemerkt", "ausschreibung.entfernt": "Ausschreibung entfernt",
   "mandant.stammdaten": "Firmendaten geändert", "einrichtung.rollen": "Rollen und Freigaben geprüft", "support.anfrage": "Support-Anfrage gestellt", "support.status": "Support-Anfrage aktualisiert"
 };
 
@@ -32,6 +34,7 @@ function detailText(a: AuditZeile): string {
   if (a.aktion === "benutzer.angelegt") return `Rolle ${rolleText(String(d.rolle))}`;
   if (a.aktion === "benutzer.geaendert") { const n = d.nachher as any; return `Rolle ${rolleText(n?.rolle)}, ${n?.aktiv ? "aktiv" : "deaktiviert"}`; }
   if (a.aktion === "pakete.importiert") return `${d.neu} neu, ${d.aktualisiert} aktualisiert${(d.uebersprungen as string[])?.length ? `, ${(d.uebersprungen as string[]).length} vergeben (unverändert)` : ""}${d.fehler ? `, ${d.fehler} Fehler` : ""}`;
+  if (a.aktion === "export.erp") return `${d.format} · ${d.bestellungen} Bestellungen`;
   if (typeof d.anzahl === "number") return `${d.anzahl} Einträge`;
   return "";
 }
@@ -46,7 +49,7 @@ function zeigeStartpasswort(name: string, pw: string) {
   box.querySelector("[data-x]")!.addEventListener("click", () => box.remove());
 }
 
-export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }) {
+export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }, schnittstellen?: { html: string; mount: () => void }) {
   return () => ({
     title: "Verwaltung",
     crumb: `${ich.mandant.name}`,
@@ -65,6 +68,7 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         <tr><td><b>Projekte</b></td><td class="muted">Einkaufsleitung, Geschäftsleitung, Administration legen an und importieren Pakete</td></tr>
         <tr><td><b>Benutzer</b></td><td class="muted">Administration (entscheidet selbst nie über Vergaben)</td></tr></tbody></table></div></div>
       ${projekte?.html ?? ""}
+      ${schnittstellen?.html ?? ""}
       ${ich.rechte.benutzer ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>Benutzer</h3><p class="sub">Konten im Mandanten ${esc(ich.mandant.name)}</p></div></div>
         <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th><th>Sicherheit</th></tr></thead><tbody id="ulist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div>
         <form id="uform" class="form inline"><input name="name" placeholder="Name" required maxlength="120"><input name="email" type="email" placeholder="E-Mail" required>
@@ -81,6 +85,7 @@ export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; 
         <div class="tbl" style="max-height:560px"><table><thead><tr><th>Zeit</th><th>Person</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div></div>` : ""}`,
     mount() {
       projekte?.mount();
+      schnittstellen?.mount();
       const tfa = document.querySelector<HTMLElement>("#tfa");
       const zeichneTfa = () => { if (tfa) zweiFaktorBereich(tfa, ich, () => { zeichneTfa(); ladeAudit(); }); };
       zeichneTfa();
