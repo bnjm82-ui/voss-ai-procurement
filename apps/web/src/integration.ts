@@ -10,6 +10,7 @@ import { esc, frage, meldung } from "./ui";
 import { setzeServerFrage, type ServerAntwort } from "./cockpit/frag";
 import { HEUTE } from "./cockpit/kennzahlen";
 import { druckeVergabeantrag } from "./vergabeantrag";
+import { verbinde as verbindeKundenalltag } from "./kundenalltag";
 import { mitBestaetigung } from "./handy/bestaetigung";
 
 export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; bestaetigt?: "passkey" | "code" | null; quelle?: "cockpit" | "handy"; }
@@ -126,6 +127,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
   }
   V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId));
   // „Frag das Projekt“: mit KI-Zugang beantwortet Claude auf dem Server, sonst rechnet die Oberfläche selbst.
+  verbindeKundenalltag(ich);
   setzeServerFrage(kiAktiv ? frageText => api<ServerAntwort>("POST", `/api/projekte/${projektId}/frage`, { frage: frageText, heute_kw: HEUTE }) : null);
   VAPP.render();
 }

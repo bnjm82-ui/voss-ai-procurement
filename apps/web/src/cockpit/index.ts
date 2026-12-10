@@ -6,6 +6,7 @@ import { installiereUebersicht, uebersicht } from "./dashboard";
 import { installiereFrage } from "./frag";
 import { ch, ico } from "./icons";
 import { zeigeLanding } from "./landing";
+import { installiere as installiereKundenalltag } from "../kundenalltag";
 
 export function installiere() {
   const w = window as any, V = w.VVIEWS;
@@ -13,6 +14,7 @@ export function installiere() {
   V.landing = () => ({ title: "Voss AI", html: "", mount: () => zeigeLanding() });
   installiereUebersicht();
   installiereFrage();
+  installiereKundenalltag();
   // Vertrauenssignale in der Seitenleiste
   const foot = document.querySelector(".side .foot");
   if (foot && !document.querySelector(".side .trust")) {

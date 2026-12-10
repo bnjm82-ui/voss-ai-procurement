@@ -12,6 +12,7 @@ import type { Db } from "./db/index.js";
 import { apiRouten } from "./routes/api.js";
 import { authRouten } from "./routes/auth.js";
 import { kiRouten } from "./routes/ki.js";
+import { kundenalltagRouten } from "./routes/kundenalltag.js";
 import { projektRouten } from "./routes/projekte.js";
 import { erstelleKi, type KiDienst } from "./ki/dienst.js";
 import { erstellePush, type PushDienst } from "./push.js";
@@ -104,6 +105,7 @@ export async function baueApp(k: Konfig) {
   await app.register(apiRouten, { prefix: "/api" });
   await app.register(kiRouten, { prefix: "/api" });
   await app.register(projektRouten, { prefix: "/api" });
+  await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }

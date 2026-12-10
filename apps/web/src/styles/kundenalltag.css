@@ -1,0 +1,71 @@
+/* Kundenalltag: Hilfe-Center, Support, Status, Einrichtung, Produkt-Tour */
+.hl-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:1000px){.hl-grid{grid-template-columns:minmax(0,1fr)}}
+.hl-kopf{margin-bottom:18px}
+.hl-suche{width:100%;margin:6px 0 14px;padding:12px 14px;font:inherit;font-size:15px;color:var(--ink);background:var(--s2);border:1px solid var(--line2);border-radius:12px}
+.hl-suche:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hl-kat{display:flex;flex-wrap:wrap;gap:2px;max-width:100%;overflow-x:auto}
+.hl-kat button{flex:none}
+@media (max-width:700px){.hl-kat{flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}}
+.hl-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.hl-art{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;transition:border-color .15s,background .15s}
+.hl-art:hover,.hl-art:focus-visible{border-color:var(--acc);background:var(--acc-soft)}
+.hl-art small{color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.hl-art span{color:var(--ink2);font-size:12.5px}
+.hl-seite h4{margin:18px 0 6px;font-size:13px}
+.hl-knoepfe{display:flex;flex-direction:column;gap:8px}
+.hl-knoepfe .btn{justify-content:center}
+.hl-text{line-height:1.6;font-size:14px}
+.hl-text h2{margin:6px 0 12px;font-size:20px}
+.hl-text table{border-collapse:collapse;width:100%;margin:8px 0}
+.hl-text td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+.hl-zurueck{font-size:12.5px;color:var(--ink3);text-decoration:none}
+.hl-nuetzlich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
+.entwurf{padding:10px 12px;border-radius:10px;border:1px dashed var(--warn,#b54708);background:color-mix(in srgb,var(--warn,#b54708) 8%,transparent)}
+.platzhalter{color:var(--ink3);font-style:italic}
+.kontakt{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+.kontakt dt{color:var(--ink3)}
+.kontakt dd{margin:0;overflow-wrap:anywhere}
+.sform{max-width:560px}
+.sform select,.sform textarea{background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;color:var(--ink);font:inherit}
+.sform label.nw{flex-direction:row;align-items:center;white-space:normal}
+.sform .klein{font-size:11.5px}
+.ticket{padding:12px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ticket:first-child{border-top:0}
+.ticket .hd{display:flex;gap:10px;justify-content:space-between;width:100%}
+.ticket .antwort{margin:0;padding:8px 10px;border-radius:10px;background:var(--s2);font-size:13px}
+.sdanke h4{margin:0 0 6px}
+.st-zeile{display:grid;grid-template-columns:14px minmax(140px,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.st-zeile:first-child{border-top:0}
+.st-zeile small{grid-column:2/-1}
+.st-punkt{width:10px;height:10px;border-radius:50%;background:var(--ink3)}
+.st-punkt.ok{background:var(--ok)}.st-punkt.bad{background:var(--bad)}.st-punkt.warn{background:var(--warn,#d97706)}
+/* Einrichtung */
+.ein{display:flex;flex-direction:column;gap:14px;max-width:820px}
+.ein-kopf,.ein-ende{display:flex;gap:18px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.ein-fortschritt{min-width:200px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.ein-fortschritt span,.ein-hinweis span{display:block;height:6px;border-radius:3px;background:var(--s3,var(--s2));overflow:hidden}
+.ein-fortschritt i,.ein-hinweis i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.ein-schritt summary{display:flex;gap:12px;align-items:center;cursor:pointer;list-style:none}
+.ein-schritt summary::-webkit-details-marker{display:none}
+.ein-schritt summary b{flex:1}
+.ein-nr{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:650;background:var(--acc-soft);color:var(--acc)}
+.ein-schritt.fertig .ein-nr{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.ein-inhalt{margin-top:14px}
+.ein-form{max-width:460px}
+.ein-rollen{margin:12px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
+.eintext{width:100%;font:12.5px/1.5 ui-monospace,monospace;background:var(--s2);color:var(--ink);border:1px solid var(--line2);border-radius:10px;padding:10px}
+.ein-hinweis{display:block;margin-top:auto;margin-bottom:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:12px}
+.ein-hinweis b{display:block}.ein-hinweis small{display:block;color:var(--ink3);margin-bottom:6px}
+.ein-hinweis + .userbox{margin-top:0}
+@media (max-width:1100px){.ein-hinweis{display:none}}
+/* Produkt-Tour */
+.vt-tour{position:fixed;inset:0;z-index:70}
+.vt-spot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(10,12,16,.55);transition:all .25s var(--ease,ease);pointer-events:none}
+.vt-karte{position:fixed;background:var(--s1);color:var(--ink);border:1px solid var(--line2);border-radius:14px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}
+.vt-karte h3{margin:2px 0 6px;font-size:15px}
+.vt-karte p{margin:0 0 12px;font-size:13.5px;line-height:1.5;color:var(--ink2)}
+.vt-n{font-size:11.5px;color:var(--ink3)}
+.vt-hinweis{position:fixed;left:20px;bottom:20px;z-index:58;display:flex;flex-direction:column;gap:6px;max-width:300px;font-size:13px}
+@media (max-width:700px){.vt-hinweis{left:12px;right:12px;max-width:none;bottom:calc(80px + env(safe-area-inset-bottom))}}
+@media (prefers-reduced-motion:reduce){.vt-spot{transition:none}}

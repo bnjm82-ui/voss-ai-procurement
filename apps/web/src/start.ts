@@ -15,6 +15,7 @@ import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
+import { einrichtungEigenstaendig } from "./kundenalltag/einrichtung";
 
 const w = window as unknown as Record<string, unknown>;
 
@@ -62,7 +63,8 @@ export async function starte() {
   }
   if (!pflichtSchritte(ich)) return;
   const projekte = await api<ProjektKurz[]>("GET", "/api/projekte");
-  if (!projekte.length) { ersterStart(ich); return; }
+  // Neue Firma ohne Projekt: die Administration startet mit der geführten Einrichtung
+  if (!projekte.length) { if (ich.rechte.benutzer) einrichtungEigenstaendig(ich); else ersterStart(ich); return; }
   const projekt = waehleProjekt(projekte), pid = projekt.id;
   const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean } }>("GET", `/api/projekte/${pid}/cockpit`);
   if (!d.P.length) { ersterStart(ich, projekt, projekte); return; }

@@ -152,6 +152,59 @@ test.describe("Handy-App (PWA)", () => {
   });
 });
 
+test.describe("Hilfe & Support", () => {
+  test("Hilfe-Center: Suche, Artikel, Status und Support in der Offline-Demo", async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await expect(page.locator('#nav a[href="#/hilfe"]')).toContainText("Hilfe & Support");
+    await page.locator("#hsuche").fill("Prüfprotokoll");
+    await expect(page.locator("#htreffer .hl-art").first()).toContainText("Das Prüfprotokoll");
+    await page.locator("#hsuche").fill("gibtesnicht");
+    await expect(page.locator("#htreffer")).toContainText("Nichts gefunden");
+    // Funktionen des Firmenbetriebs erscheinen in der Demo nicht in der Liste
+    await page.locator("#hsuche").fill("");
+    await expect(page.locator('#htreffer a[href="#/hilfe?a=einrichtung"]')).toHaveCount(0);
+    await page.goto("/#/hilfe?a=sla");
+    await expect(page.locator(".entwurf")).toContainText("Entwurf, nicht verbindlich");
+    await page.goto("/#/status");
+    await expect(page.locator("#stliste")).toContainText("Offline-Demo");
+    await page.goto("/#/support");
+    await expect(page.locator("#view")).toContainText("In der Offline-Demo werden keine Anfragen verschickt");
+    await expect(page.locator("#view .kontakt").first()).toContainText("Support-E-Mail folgt");
+    expect(errs).toEqual([]);
+  });
+
+  test("Produkt-Tour führt durch die Bereiche und lässt sich mit Esc beenden", async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await page.locator(".hl-seite [data-tour]").click();
+    await expect(page.locator(".vt-karte h3")).toHaveText("Übersicht");
+    await expect(page.locator(".vt-karte")).toContainText("1 von");
+    await page.locator(".vt-karte").getByRole("button", { name: "Weiter" }).click();
+    await expect(page.locator(".vt-karte h3")).toHaveText("Live-Ablauf");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".vt-karte h3")).toHaveText("Übersicht");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".vt-tour")).toHaveCount(0);
+    expect(errs).toEqual([]);
+  });
+
+  test("Hilfe und Tour funktionieren auf dem Handy", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(); const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await expect(page.locator("#hsuche")).toBeVisible();
+    await page.locator(".hl-seite [data-tour]").click();
+    await expect(page.locator(".vt-karte")).toBeVisible();
+    const k = await page.locator(".vt-karte").boundingBox();
+    expect(k!.x).toBeGreaterThanOrEqual(0);
+    expect(k!.x + k!.width).toBeLessThanOrEqual(390);
+    await page.locator(".vt-karte").getByRole("button", { name: "Beenden" }).click();
+    await ctx.close();
+    expect(errs).toEqual([]);
+  });
+});
+
 test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bestätigung, Ablehnen nur mit Begründung", async ({ page }) => {
   const errs = fehler(page);
   await page.setViewportSize({ width: 390, height: 844 });
