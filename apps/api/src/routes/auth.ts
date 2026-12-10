@@ -12,7 +12,7 @@ const DUMMY = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAA
 export const ich = (b: Benutzer) => ({
   id: b.id, email: b.email, name: b.name, rolle: b.rolle, rolleText: ROLLEN_TEXT[b.rolle],
   mandant: { id: b.mandant_id, name: b.mandant_name, demo: b.mandant_demo },
-  rechte: { importieren: darf(b.rolle, "daten.importieren"), regelwerk: darf(b.rolle, "regelwerk.aendern"), audit: darf(b.rolle, "audit.lesen"), benutzer: darf(b.rolle, "benutzer.verwalten") }
+  rechte: { importieren: darf(b.rolle, "daten.importieren"), projekte: darf(b.rolle, "projekte.verwalten"), regelwerk: darf(b.rolle, "regelwerk.aendern"), audit: darf(b.rolle, "audit.lesen"), benutzer: darf(b.rolle, "benutzer.verwalten") }
 });
 
 export async function authRouten(app: FastifyInstance) {

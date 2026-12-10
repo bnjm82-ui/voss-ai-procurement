@@ -23,7 +23,7 @@ export default defineConfig({
       url: "http://localhost:3100/api/health",
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { PORT: "3100", DATABASE_URL: "memory://", DEMO_PASSWORT, COOKIE_SECURE: "0" }
+      env: { PORT: "3100", DATABASE_URL: "memory://", DEMO_PASSWORT, COOKIE_SECURE: "0", LOGIN_LIMIT: "100" }
     }
   ]
 });

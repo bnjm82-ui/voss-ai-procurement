@@ -18,7 +18,7 @@ export interface AnalyseServer { bkp: string; ergebnis: Analyse; modell: string;
 
 const SCHWERE = { hoch: "bad", mittel: "warn", gering: "" } as const;
 
-export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean; angebote: AngebotServer[]; analysen: AnalyseServer[]; vergeben: (bkp: string) => boolean }) {
+export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean; angebote: AngebotServer[]; analysen: AnalyseServer[]; vergeben: (bkp: string) => boolean; drucken: (bkp: string, an?: AnalyseServer) => void }) {
   const g = window as any;
   const liste = [...o.angebote], analysen = new Map(o.analysen.map(a => [a.bkp, a]));
   let laeuft = false;
@@ -27,9 +27,11 @@ export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean
     const A = liste.filter(a => a.bkp === bkp), an = analysen.get(bkp), darf = o.ich.rechte.importieren && !o.vergeben(bkp);
     return `<div class="card ki-karte" id="kiCard" style="margin-bottom:18px"><div class="hd"><div><h3>Angebote und KI-Analyse</h3>
       <p class="sub">${A.length ? `Preisspiegel aus ${A.length} eingelesenen Angebot${A.length > 1 ? "en" : ""}` : "Noch keine echten Angebote: der Preisspiegel zeigt simulierte Angebote aus dem Referenzszenario."}
-      · KI: ${o.kiAktiv ? "Claude" : "regelbasiert (kein KI-Zugang eingerichtet)"}</p></div>
+      · KI: ${o.kiAktiv ? "Claude" : "regelbasiert (kein KI-Zugang eingerichtet)"}</p></div><div class="row-end">
+      <a class="btn sm" href="/api/projekte/${esc(o.projektId)}/pakete/${encodeURIComponent(bkp)}/export/preisspiegel.csv" download title="Preisspiegel als CSV für Excel">Preisspiegel CSV</a>
+      <button class="btn sm" id="antrag" title="Vergabeantrag drucken oder als PDF speichern">Vergabeantrag</button>
       ${darf ? `<label class="btn sm">Angebot einlesen (PDF${o.kiAktiv ? "" : " mit KI"}, CSV)<input type="file" id="angDatei" accept=".pdf,.csv,.txt" hidden></label>
-      <button class="btn sm pri" id="kiStart" ${laeuft ? "disabled" : ""}>${laeuft ? "Läuft …" : an ? "Analyse erneut starten" : "KI-Analyse starten"}</button>` : ""}</div>
+      <button class="btn sm pri" id="kiStart" ${laeuft ? "disabled" : ""}>${laeuft ? "Läuft …" : an ? "Analyse erneut starten" : "KI-Analyse starten"}</button>` : ""}</div></div>
       ${A.length ? `<div class="tbl"><table><thead><tr><th>Bieter</th><th>Datei</th><th class="r">Positionen</th><th>Vorbehalte</th><th>Eingelesen</th><th></th></tr></thead><tbody>
         ${A.map(a => `<tr><td><b>${esc(a.bieter_name)}</b></td><td class="muted">${esc(a.dateiname)}</td><td class="r">${a.daten.positionen.length}</td>
           <td class="muted">${esc((a.daten.vorbehalte ?? []).join("; ") || "–")}</td><td class="muted nw">${esc(a.benutzer)}, ${esc(new Date(a.erstellt_am).toLocaleDateString("de-CH"))}</td>
@@ -46,6 +48,8 @@ export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean
   };
 
   const neuRechnen = () => { g.VE.clear(); g.VAPP.render(); };
+  /** Bestangebot des Pakets folgt den eingelesenen Angeboten (bestimmt die Freigabestufe) */
+  const setzeAngebot = (bkp: string, wert?: number) => { const p = g.VD.P.find((x: { k: string }) => x.k === bkp); if (p && typeof wert === "number") p.o = wert; };
 
   async function einlesen(bkp: string, f: File) {
     if (f.size > 10 * 1024 * 1024) return meldung("Datei ist grösser als 10 MB", "fehler");
@@ -53,8 +57,9 @@ export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean
     let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     meldung(`${f.name} wird gelesen …`);
     try {
-      const a = await api<AngebotServer & { ki: { simuliert: boolean } }>("POST", `/api/projekte/${o.projektId}/pakete/${encodeURIComponent(bkp)}/angebote`, { dateiname: f.name, mime: f.type || "application/octet-stream", inhalt_base64: btoa(bin) });
+      const a = await api<AngebotServer & { ki: { simuliert: boolean }; paket_angebot?: number }>("POST", `/api/projekte/${o.projektId}/pakete/${encodeURIComponent(bkp)}/angebote`, { dateiname: f.name, mime: f.type || "application/octet-stream", inhalt_base64: btoa(bin) });
       liste.push(a);
+      setzeAngebot(bkp, a.paket_angebot);
       const st = g.VSTORE.angeboteAlle as Record<string, EingelesenesAngebot[]>;
       (st[bkp] ??= []).push({ ...a.daten, id: a.id, bieter: a.bieter_name });
       g.VFLOW.ran[bkp] = true;
@@ -65,7 +70,8 @@ export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean
 
   async function entfernen(bkp: string, id: string) {
     try {
-      await api("DELETE", `/api/projekte/${o.projektId}/pakete/${encodeURIComponent(bkp)}/angebote/${id}`);
+      const r = await api<{ paket_angebot?: number }>("DELETE", `/api/projekte/${o.projektId}/pakete/${encodeURIComponent(bkp)}/angebote/${id}`);
+      setzeAngebot(bkp, r.paket_angebot);
       liste.splice(liste.findIndex(a => a.id === id), 1);
       const st = g.VSTORE.angeboteAlle as Record<string, EingelesenesAngebot[]>;
       st[bkp] = (st[bkp] ?? []).filter(a => a.id !== id);
@@ -92,6 +98,7 @@ export function angeboteKarte(o: { ich: Ich; projektId: string; kiAktiv: boolean
     stepper.insertAdjacentHTML("afterend", html(F.k));
     const bkp = F.k;
     view.querySelector<HTMLInputElement>("#angDatei")?.addEventListener("change", e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) einlesen(bkp, f); });
+    view.querySelector("#antrag")?.addEventListener("click", () => o.drucken(bkp, analysen.get(bkp)));
     view.querySelector("#kiStart")?.addEventListener("click", () => analysieren(bkp));
     view.querySelectorAll<HTMLElement>("[data-ang-del]").forEach(b => b.addEventListener("click", () => entfernen(bkp, b.dataset.angDel!)));
   }

@@ -27,7 +27,8 @@ const app = await baueApp({
   sicheresCookie: env.COOKIE_SECURE ? env.COOKIE_SECURE === "1" : prod,
   webDir: env.WEB_DIR ?? resolve(hier, "../../web/dist"),
   logger: true,
-  vertraueProxy: env.TRUST_PROXY === "1"
+  vertraueProxy: env.TRUST_PROXY === "1",
+  ...(env.LOGIN_LIMIT ? { loginLimit: Number(env.LOGIN_LIMIT) } : {})
 });
 const port = Number(env.PORT ?? 3000);
 await app.listen({ port, host: env.HOST ?? "0.0.0.0" });

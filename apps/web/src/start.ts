@@ -11,6 +11,7 @@ import { createStore } from "./bridge/store";
 import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
+import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
 
 const w = window as unknown as Record<string, unknown>;
 
@@ -25,10 +26,6 @@ async function ladeAnsichten() {
 async function serverErreichbar(): Promise<boolean> {
   try { const r = await fetch("/api/health", { credentials: "same-origin" }); return r.ok && (await r.json()).ok === true; }
   catch { return false; }
-}
-
-function hinweis(titel: string, text: string) {
-  document.querySelector("#view")!.innerHTML = `<div class="card" style="max-width:640px"><h3>${titel}</h3><p class="sub">${text}</p></div>`;
 }
 
 export async function starte() {
@@ -48,13 +45,11 @@ export async function starte() {
     await anmelden();
     ich = await api<Ich>("GET", "/api/auth/me");
   }
-  const projekte = await api<{ id: string; name: string }[]>("GET", "/api/projekte");
-  if (!projekte.length) {
-    hinweis("Noch kein Projekt", "In diesem Mandanten ist noch kein Projekt angelegt. Projekte und BKP-Pakete lassen sich in einer der nächsten Ausbaustufen direkt importieren.");
-    return;
-  }
-  const pid = projekte[0]!.id;
+  const projekte = await api<ProjektKurz[]>("GET", "/api/projekte");
+  if (!projekte.length) { ersterStart(ich); return; }
+  const projekt = waehleProjekt(projekte), pid = projekt.id;
   const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean } }>("GET", `/api/projekte/${pid}/cockpit`);
+  if (!d.P.length) { ersterStart(ich, projekt, projekte); return; }
   const VD: Szenario = { projekt: { ...d.projekt, fiktiv: ich.mandant.demo }, schwellen: { ...REFERENZSZENARIO.schwellen }, P: d.P, LV: d.LV, BIETER: d.BIETER };
   const angebote: Record<string, EingelesenesAngebot[]> = {};
   for (const a of d.angebote) (angebote[a.bkp] ??= []).push({ ...a.daten, id: a.id, bieter: a.bieter_name });
@@ -64,5 +59,5 @@ export async function starte() {
   Object.assign(VE.state.regeln, d.regelwerk.regeln);
   Object.assign(w, { VD, VSTORE: store, VE });
   await ladeAnsichten();
-  verbinde({ ich, projektId: pid, entscheide: d.entscheide, angebote: d.angebote, analysen: d.analysen, kiAktiv: d.ki.aktiv });
+  verbinde({ ich, projekte, projektId: pid, entscheide: d.entscheide, angebote: d.angebote, analysen: d.analysen, kiAktiv: d.ki.aktiv });
 }

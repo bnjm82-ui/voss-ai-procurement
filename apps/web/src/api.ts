@@ -19,5 +19,5 @@ export async function api<T = unknown>(method: string, url: string, body?: unkno
 export interface Ich {
   id: string; email: string; name: string; rolle: string; rolleText: string;
   mandant: { id: string; name: string; demo: boolean };
-  rechte: { importieren: boolean; regelwerk: boolean; audit: boolean; benutzer: boolean };
+  rechte: { importieren: boolean; projekte: boolean; regelwerk: boolean; audit: boolean; benutzer: boolean };
 }

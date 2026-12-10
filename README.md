@@ -21,6 +21,13 @@ Grundlage ist das **Cockpit 2.0**. Ziel ist ein marktreifes Produkt: zuerst als 
 
 Die Agenten nutzen die Claude-API (Modell `claude-opus-5-5`, strukturierte Ausgabe, automatischer Fallback bei Ablehnung). Ohne Zugang arbeiten sie regelbasiert: CSV-Angebote lassen sich dann trotzdem einlesen, die Analyse folgt festen Regeln. Jeder Lauf wird mit Tokens und Kosten protokolliert; die Geschäftsleitung kann ein Monatsbudget setzen. Entschieden wird immer durch Menschen nach Freigabestufe; weicht die Freigabe von der KI-Empfehlung ab, steht das im Prüfprotokoll.
 
+## Projekte, Import und Exporte
+
+- **Projekt anlegen** (Einkaufsleitung, Geschäftsleitung, Administration): beim ersten Start oder in der Verwaltung. Bei mehreren Projekten wechselt man im Benutzerfeld.
+- **BKP-Pakete importieren** als CSV (Semikolon oder Komma, UTF-8 oder Excel-Windows-Zeichensatz). Pflicht: `BKP`, `Bezeichnung`, `Budget`; optional `Menge`, `Vertragsart` (L, W, LW), `Angebot`, `Kraljic`, `Neuer Lieferant`, `Lieferzeit Wochen`, `Montage KW`, `Quelle`. Fehler werden pro Zeile gemeldet; vorhandene Pakete werden aktualisiert, bereits vergebene bleiben unverändert. Eine Vorlage gibt es in der Oberfläche.
+- **Bestangebot**: Sobald Angebote eingelesen sind, gilt der Betrag des bestplatzierten Bieters als Angebot des Pakets; damit folgt die Freigabestufe dem echten Wert.
+- **Exporte**: Preisspiegel je Paket und alle Vergaben eines Projekts als CSV (Excel-tauglich, gegen Formel-Einschleusung geschützt); Vergabeantrag je Paket zum Drucken oder als PDF (Browser-Druck) mit Vergleich, Analyse, bisherigen Entscheiden und Unterschriftsfeldern.
+
 ## Rollen und Freigaben
 
 | Rolle | Darf |
@@ -59,6 +66,7 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `DEMO_PASSWORT` | legt beim ersten Start einen Demo-Mandanten an (nur wenn die Datenbank leer ist) |
 | `COOKIE_SECURE` | `1` hinter HTTPS (Standard in Produktion) |
 | `TRUST_PROXY` | `1`, wenn ein eigener Reverse-Proxy (TLS) davor steht, damit die Login-Bremse die echte IP sieht |
+| `LOGIN_LIMIT` | Anmeldeversuche pro Minute und IP (Standard 10) |
 | `ANTHROPIC_API_KEY` | schaltet die KI-Agenten über Claude ein (ohne: regelbasiert) |
 | `KI_MODELL` | anderes Claude-Modell, Standard `claude-opus-5-5` |
 | `KI` | `simulation` schaltet die KI trotz Schlüssel ab |

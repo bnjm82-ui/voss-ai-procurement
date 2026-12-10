@@ -27,3 +27,12 @@ describe("CSV-Import", () => {
     expect(L).toEqual({ "281": [["Vinyl", 1640, "m²", 70], ["Sockel", 1900, "m", 10]] });
   });
 });
+
+import { paketeAusCsv } from "../src/index.js";
+describe("Import von BKP-Paketen", () => {
+  it("übernimmt gültige Zeilen mit Standardwerten und meldet fehlerhafte", () => {
+    const { pakete, fehler } = paketeAusCsv(parseCsv("BKP;Bezeichnung;Menge;Art;Budget;Kraljic;Lieferzeit;MontageKW\n281;Bodenbeläge;1'200 m²;LW;118'000;Engpass;6;30\n211;Baumeister;;W;286000;;;\nabc;Falsch;;;1000;;;\n281;Doppelt;;;5;;;\n222;Ohne Budget;;;;;;"));
+    expect(pakete.map(p => [p.k, p.a, p.b, p.o, p.kr, p.lz, p.mk])).toEqual([["281", "LW", 118000, 118000, "Engpass", 6, 30], ["211", "W", 286000, 286000, "Hebel", 4, 20]]);
+    expect(fehler.map(f => f.zeile)).toEqual([4, 5, 6]);
+  });
+});

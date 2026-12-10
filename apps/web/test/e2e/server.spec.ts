@@ -120,3 +120,43 @@ test("Administration legt einen Benutzer an; Abmelden führt zur Anmeldemaske", 
   await page.locator("#logout").click();
   await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
 });
+
+test("Einkaufsleitung legt ein Projekt an, importiert BKP-Pakete und wechselt zwischen Projekten", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "el@demo.voss.ai", "/#/admin");
+  await page.goto("/#/admin");
+  const karte = page.locator("#projektkarte");
+  await karte.getByLabel("Projektname").fill("Neubau Schulhaus Gerbe");
+  await karte.getByLabel("Kurzname").fill("Gerbe");
+  await karte.getByLabel("Ort").fill("Thun");
+  await karte.getByRole("button", { name: "Projekt anlegen" }).click();
+  // Neues Projekt ohne Pakete: Importseite
+  await expect(page.locator(".erststart h3")).toContainText("BKP-Pakete importieren in „Neubau Schulhaus Gerbe“");
+  await page.locator("#pimp").setInputFiles({ name: "pakete.csv", mimeType: "text/csv", buffer: Buffer.from(
+    "BKP;Bezeichnung;Menge;Vertragsart;Budget;Kraljic;Lieferzeit Wochen;Montage KW\n211;Baumeisterarbeiten;1 psch;W;850000;Engpass;6;12\n271;Gipserarbeiten;2400 m2;W;120000;Hebel;3;20\n") });
+  await expect(page.locator(".userbox #pwahl")).toBeVisible();
+  await expect(page.locator(".userbox #pwahl")).toHaveValue(/.+/);
+  await page.goto("/#/flow?k=211&s=2&ran=1");
+  await expect(page.locator("#view")).toContainText("CHF 850'000");
+  // zurück ins Referenzprojekt
+  await page.locator("#pwahl").selectOption({ label: "Business-Apartments" });
+  await expect(page.locator("#view")).toContainText("Business-Apartments");
+  expect(errs).toEqual([]);
+});
+
+test("Vergabeantrag und Preisspiegel-Export im Live-Ablauf", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "gl@demo.voss.ai", "/#/flow?k=281&s=2&ran=1");
+  await page.goto("/#/flow?k=281&s=2&ran=1");
+  const dl = page.waitForEvent("download");
+  await page.locator("#kiCard").getByText("Preisspiegel CSV").click();
+  const datei = await dl;
+  expect(datei.suggestedFilename()).toBe("Preisspiegel_BKP_281.csv");
+  await page.evaluate(() => { (window as any).print = () => { (window as any).__gedruckt = document.querySelector("#druck")?.textContent; }; });
+  await page.locator("#antrag").click();
+  const text = await page.evaluate(() => (window as any).__gedruckt as string);
+  expect(text).toContain("Vergabeantrag BKP 281");
+  expect(text).toContain("Angebotsvergleich");
+  expect(text).toContain("Datum, Unterschrift");
+  expect(errs).toEqual([]);
+});

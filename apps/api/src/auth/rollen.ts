@@ -11,12 +11,12 @@ export const ROLLEN_TEXT: Record<Rolle, string> = {
   lesen: "Nur lesen"
 };
 
-export type Recht = "daten.lesen" | "daten.importieren" | "regelwerk.aendern" | "audit.lesen" | "benutzer.verwalten";
+export type Recht = "daten.lesen" | "daten.importieren" | "projekte.verwalten" | "regelwerk.aendern" | "audit.lesen" | "benutzer.verwalten";
 
 const RECHTE: Record<Rolle, Recht[]> = {
-  admin: ["daten.lesen", "daten.importieren", "regelwerk.aendern", "audit.lesen", "benutzer.verwalten"],
-  geschaeftsleitung: ["daten.lesen", "daten.importieren", "regelwerk.aendern", "audit.lesen"],
-  einkaufsleitung: ["daten.lesen", "daten.importieren", "audit.lesen"],
+  admin: ["daten.lesen", "daten.importieren", "projekte.verwalten", "regelwerk.aendern", "audit.lesen", "benutzer.verwalten"],
+  geschaeftsleitung: ["daten.lesen", "daten.importieren", "projekte.verwalten", "regelwerk.aendern", "audit.lesen"],
+  einkaufsleitung: ["daten.lesen", "daten.importieren", "projekte.verwalten", "audit.lesen"],
   einkauf: ["daten.lesen", "daten.importieren"],
   lesen: ["daten.lesen"]
 };

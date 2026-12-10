@@ -34,3 +34,34 @@ button:disabled,input:disabled{opacity:.55;cursor:not-allowed}
 .ki-analyse{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .ki-analyse ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px}
 .ki-analyse p{margin:8px 0}
+
+/* Projekte */
+.userbox #pwahl{display:block;margin-top:6px;max-width:100%;font-size:12px}
+.importfehler{margin:10px 0 0;padding-left:18px;color:var(--bad,#b42318);font-size:12.5px;max-height:220px;overflow:auto}
+.erststart .form{max-width:420px}
+.ki-karte .row-end{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+
+/* Vergabeantrag (Druck) */
+#druck{display:none}
+@media print{
+  body>*:not(#druck){display:none!important}
+  #druck{display:block;color:#000;background:#fff;font:10.5pt/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+  @page{size:A4;margin:16mm 14mm}
+  .antrag header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}
+  .antrag h1{font-size:16pt;margin:2px 0 0}
+  .antrag h2{font-size:12pt;margin:16px 0 6px;border-bottom:1px solid #999;padding-bottom:2px}
+  .antrag .stufe{display:inline-block;border:2px solid #000;padding:2px 10px;font-size:12pt;margin-top:4px}
+  .antrag table{width:100%;border-collapse:collapse}
+  .antrag th,.antrag td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}
+  .antrag .kv th{width:16%;background:#f3f3f3}
+  .antrag .liste th{background:#f3f3f3}
+  .antrag .r{text-align:right}
+  .antrag tr.erst td{font-weight:600}
+  .antrag .klein,.antrag small{font-size:8.5pt;color:#444}
+  .antrag .unterschriften{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px}
+  .antrag .unterschriften div{border-top:1px solid #000;padding-top:4px;min-height:60px}
+  .antrag footer{margin-top:24px;font-size:8pt;color:#555;border-top:1px solid #ccc;padding-top:6px}
+  .antrag tr,.antrag li{break-inside:avoid}
+}
+a.btn{text-decoration:none}
+@media print{html,body{background:#fff!important;min-height:0!important}}

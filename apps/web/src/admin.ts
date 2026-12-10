@@ -14,6 +14,7 @@ const AKTION: Record<string, string> = {
   "entscheid.freigabe": "Vergabe freigegeben", "entscheid.verhandeln": "Zurück an Verhandlung", "entscheid.ablehnen": "Vergabe abgelehnt",
   "regelwerk.geaendert": "Regelwerk geändert", "bieter.importiert": "Bieterliste importiert", "lv.importiert": "LV importiert",
   "angebot.eingelesen": "Angebot eingelesen", "angebot.entfernt": "Angebot entfernt", "ki.analyse": "KI-Analyse", "ki.budget": "KI-Budget geändert",
+  "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen"
 };
 
@@ -26,11 +27,12 @@ function detailText(a: AuditZeile): string {
   if (a.aktion === "regelwerk.geaendert") { const v = d.vorher as any, n = d.nachher as any; return `A ${v?.A} → ${n?.A}, B ${v?.B} → ${n?.B}`; }
   if (a.aktion === "benutzer.angelegt") return `Rolle ${rolleText(String(d.rolle))}`;
   if (a.aktion === "benutzer.geaendert") { const n = d.nachher as any; return `Rolle ${rolleText(n?.rolle)}, ${n?.aktiv ? "aktiv" : "deaktiviert"}`; }
+  if (a.aktion === "pakete.importiert") return `${d.neu} neu, ${d.aktualisiert} aktualisiert${(d.uebersprungen as string[])?.length ? `, ${(d.uebersprungen as string[]).length} vergeben (unverändert)` : ""}${d.fehler ? `, ${d.fehler} Fehler` : ""}`;
   if (typeof d.anzahl === "number") return `${d.anzahl} Einträge`;
   return "";
 }
 
-export function adminView(ich: Ich, kiAktiv = false) {
+export function adminView(ich: Ich, kiAktiv = false, projekte?: { html: string; mount: () => void }) {
   return () => ({
     title: "Verwaltung",
     crumb: `${ich.mandant.name}`,
@@ -45,7 +47,9 @@ export function adminView(ich: Ich, kiAktiv = false) {
         <tr><td><b>Stufe C</b></td><td class="muted">Nur die Geschäftsleitung gibt frei</td></tr>
         <tr><td><b>Regelwerk</b></td><td class="muted">Geschäftsleitung und Administration</td></tr>
         <tr><td><b>Prüfprotokoll</b></td><td class="muted">Einkaufsleitung, Geschäftsleitung, Administration</td></tr>
+        <tr><td><b>Projekte</b></td><td class="muted">Einkaufsleitung, Geschäftsleitung, Administration legen an und importieren Pakete</td></tr>
         <tr><td><b>Benutzer</b></td><td class="muted">Administration (entscheidet selbst nie über Vergaben)</td></tr></tbody></table></div></div>
+      ${projekte?.html ?? ""}
       ${ich.rechte.benutzer ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>Benutzer</h3><p class="sub">Konten im Mandanten ${esc(ich.mandant.name)}</p></div></div>
         <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead><tbody id="ulist"><tr><td colspan="4" class="muted">Lädt …</td></tr></tbody></table></div>
         <form id="uform" class="form inline"><input name="name" placeholder="Name" required maxlength="120"><input name="email" type="email" placeholder="E-Mail" required>
@@ -57,6 +61,7 @@ export function adminView(ich: Ich, kiAktiv = false) {
       <div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><span id="kette" class="tag">prüft …</span></div>
         <div class="tbl" style="max-height:560px"><table><thead><tr><th>Zeit</th><th>Person</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div></div>` : ""}`,
     mount() {
+      projekte?.mount();
       const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
       $("#pwform")?.addEventListener("submit", async e => {
         e.preventDefault();

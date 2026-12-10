@@ -12,6 +12,7 @@ import type { Db } from "./db/index.js";
 import { apiRouten } from "./routes/api.js";
 import { authRouten } from "./routes/auth.js";
 import { kiRouten } from "./routes/ki.js";
+import { projektRouten } from "./routes/projekte.js";
 import { erstelleKi, type KiDienst } from "./ki/dienst.js";
 
 export interface Konfig {
@@ -80,7 +81,7 @@ export async function baueApp(k: Konfig) {
   });
 
   app.setErrorHandler((err: unknown, req: FastifyRequest, reply: FastifyReply) => {
-    if (err instanceof Fehler) return reply.code(err.status).send({ fehler: err.message });
+    if (err instanceof Fehler) return reply.code(err.status).send({ fehler: err.message, ...("fehler" in err ? { details: (err as { fehler: unknown }).fehler } : {}) });
     if (err instanceof ZodError) return reply.code(400).send({ fehler: "Ungültige Eingabe", details: err.issues.map(i => ({ feld: i.path.join("."), text: i.message })) });
     const e = err as { statusCode?: number; message?: string };
     if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ fehler: e.message });
@@ -91,6 +92,7 @@ export async function baueApp(k: Konfig) {
   await app.register(authRouten, { prefix: "/api" });
   await app.register(apiRouten, { prefix: "/api" });
   await app.register(kiRouten, { prefix: "/api" });
+  await app.register(projektRouten, { prefix: "/api" });
   app.get("/api/health", async () => ({ ok: true }));
   app.all("/api/*", async (_req, reply) => reply.code(404).send({ fehler: "Nicht gefunden" }));
 

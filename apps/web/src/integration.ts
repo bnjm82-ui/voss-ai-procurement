@@ -5,7 +5,9 @@
 import { adminView } from "./admin";
 import { angeboteKarte, type AngebotServer, type AnalyseServer } from "./angebote";
 import { api, type Ich } from "./api";
+import { oeffneProjekt, projektKarte, projektWahl, type ProjektKurz } from "./projekte";
 import { esc, frage, meldung } from "./ui";
+import { druckeVergabeantrag } from "./vergabeantrag";
 
 export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
 
@@ -13,7 +15,7 @@ const ROLLE: Record<string, string> = { admin: "Administration", geschaeftsleitu
 const ART: Record<EntscheidServer["art"], string> = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" };
 const KIND = { ok: "freigabe", neg: "verhandeln", rej: "ablehnen" } as const;
 
-export function verbinde({ ich, projektId, entscheide, angebote, analysen, kiAktiv }: { ich: Ich; projektId: string; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; kiAktiv: boolean }) {
+export function verbinde({ ich, projekte, projektId, entscheide, angebote, analysen, kiAktiv }: { ich: Ich; projekte: ProjektKurz[]; projektId: string; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; kiAktiv: boolean }) {
   const g = window as any, V = g.VVIEWS, F = V.F, VE = g.VE, VAPP = g.VAPP;
   const $ = (s: string) => document.querySelector<HTMLElement>(s);
   let liste = [...entscheide];
@@ -90,7 +92,11 @@ export function verbinde({ ich, projektId, entscheide, angebote, analysen, kiAkt
       view.querySelectorAll<HTMLElement>(".drop").forEach(d => { d.innerHTML = "Ihre Rolle darf keine Daten importieren."; d.classList.add("aus"); });
     }
   };
-  const karte = angeboteKarte({ ich, projektId, kiAktiv, angebote, analysen, vergeben: bkp => liste.some(e => e.bkp === bkp && e.art === "freigabe") });
+  const projekt = projekte.find(p => p.id === projektId)!;
+  const karte = angeboteKarte({
+    ich, projektId, kiAktiv, angebote, analysen, vergeben: bkp => liste.some(e => e.bkp === bkp && e.art === "freigabe"),
+    drucken: (bkp, an) => druckeVergabeantrag(bkp, { projekt: projekt.name, analyse: an?.ergebnis, analyseQuelle: an ? (an.simuliert ? "regelbasiert" : `KI ${an.modell}`) : undefined, protokoll: liste.filter(e => e.bkp === bkp).map(zeile) })
+  });
   const nachRender = () => { rechte(); karte.einbauen(); };
   new MutationObserver(nachRender).observe(view, { childList: true });
   nachRender();
@@ -98,13 +104,14 @@ export function verbinde({ ich, projektId, entscheide, angebote, analysen, kiAkt
   /* ---------- Benutzerfeld, Kennzeichnung, Verwaltung ---------- */
   const box = document.createElement("div");
   box.className = "userbox";
-  box.innerHTML = `<div><b>${esc(ich.name)}</b><small>${esc(ich.rolleText)} · ${esc(ich.mandant.name)}</small></div><button class="btn sm" id="logout" title="Abmelden">Abmelden</button>`;
+  box.innerHTML = `<div><b>${esc(ich.name)}</b><small>${esc(ich.rolleText)} · ${esc(ich.mandant.name)}</small>${projektWahl(projekte, projektId)}</div><button class="btn sm" id="logout" title="Abmelden">Abmelden</button>`;
   $(".side .foot")!.before(box);
+  $("#pwahl")?.addEventListener("change", e => oeffneProjekt((e.target as HTMLSelectElement).value));
   $("#logout")!.addEventListener("click", async () => { await api("POST", "/api/auth/logout").catch(() => undefined); location.hash = ""; location.reload(); });
   if (!ich.mandant.demo) {
     $(".pill.fk")?.remove();
     const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
   }
-  V.admin = adminView(ich, kiAktiv);
+  V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId));
   VAPP.render();
 }

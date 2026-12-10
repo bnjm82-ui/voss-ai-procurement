@@ -27,10 +27,11 @@ Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-Ap
 - Jeder KI-Lauf mit Modell, Tokens, Kosten, Dauer und Status protokolliert; Monatsbudget je Mandant.
 - Ohne KI-Zugang regelbasiert, damit Demo und Tests ohne Schlüssel laufen.
 
-## Etappe 4: Datenanbindung im Bau
-- Import von Bieterlisten und LV (CSV/Excel, SIA 451), IFC-Modell statt Referenzgebäude.
-- Export: Preisspiegel, Vergabeantrag als PDF, Ausschreibungsunterlagen.
-- E-Mail-Versand der Anfragen an Bieter und Eingang der Angebote.
+## Etappe 4: Kundenprojekte und Exporte ✓
+- Projekte anlegen, BKP-Pakete per CSV importieren (Prüfung je Zeile, Aktualisieren ohne vergebene Pakete anzutasten), Projektwahl.
+- Bestangebot folgt den eingelesenen Angeboten, damit die Freigabestufe stimmt.
+- Exporte: Preisspiegel und Vergaben als CSV, Vergabeantrag zum Drucken oder als PDF.
+- Später: LV im Format SIA 451 und Excel direkt, IFC-Modell statt Referenzgebäude, Ausschreibungsunterlagen, E-Mail-Versand der Anfragen an Bieter.
 
 ## Etappe 5: Betrieb und Markteintritt
 - Hosting in der Schweiz, Backups, Monitoring, Sicherheitsprüfung.

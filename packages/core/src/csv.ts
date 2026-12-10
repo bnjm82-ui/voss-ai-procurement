@@ -1,4 +1,4 @@
-import type { Bieter, LvZeile, Nachhaltigkeit } from "./types.js";
+import type { Bieter, Kraljic, LvZeile, Nachhaltigkeit, Paket, Vertragsart } from "./types.js";
 
 export type CsvZeile = Record<string, string>;
 
@@ -86,4 +86,40 @@ export function lvAusCsv(rows: CsvZeile[]): Record<string, LvZeile[]> {
     ]);
   }
   return L;
+}
+
+export interface ImportFehler { zeile: number; text: string; }
+
+/**
+ * Wandelt CSV-Zeilen in BKP-Pakete. Pflicht: BKP, Bezeichnung, Budget. Fehlende Angaben erhalten vorsichtige Standardwerte
+ * (Angebot = Budget, Art W, Kraljic Hebel); unbrauchbare Zeilen werden mit Grund gemeldet statt übernommen.
+ */
+export function paketeAusCsv(rows: CsvZeile[]): { pakete: Paket[]; fehler: ImportFehler[] } {
+  const pakete: Paket[] = [], fehler: ImportFehler[] = [], gesehen = new Set<string>();
+  const ARTEN: Record<string, Vertragsart> = { l: "L", lieferung: "L", w: "W", werk: "W", werkleistung: "W", lw: "LW", "lieferung mit montage": "LW", montage: "LW" };
+  const KR: Record<string, Kraljic> = { routine: "Routine", hebel: "Hebel", engpass: "Engpass", strategisch: "Strategisch" };
+  rows.forEach((r, i) => {
+    const zeile = i + 2;
+    const k = pick(r, "bkp").trim();
+    const n = pick(r, "bezeichnung", "gewerk", "text", "arbeitsgattung").trim();
+    const b = zahl(pick(r, "budget", "kv", "kostenvoranschlag"));
+    if (!/^\d{1,3}(\.\d{1,3})?$/.test(k)) return fehler.push({ zeile, text: `BKP-Nummer fehlt oder ungültig („${k.slice(0, 20)}“)` });
+    if (gesehen.has(k)) return fehler.push({ zeile, text: `BKP ${k} kommt mehrfach vor` });
+    if (!n) return fehler.push({ zeile, text: `BKP ${k}: Bezeichnung fehlt` });
+    if (!Number.isFinite(b) || b <= 0) return fehler.push({ zeile, text: `BKP ${k}: Budget fehlt oder ist keine positive Zahl` });
+    const o = zahl(pick(r, "angebot", "offerte"));
+    const lz = parseInt(pick(r, "lieferzeit", "lz"), 10), mk = parseInt(pick(r, "montage", "kw"), 10);
+    gesehen.add(k);
+    pakete.push({
+      k, n: n.slice(0, 160), q: pick(r, "menge").slice(0, 60),
+      a: ARTEN[pick(r, "art", "vertrag").trim().toLowerCase()] ?? "W",
+      b, o: Number.isFinite(o) && o > 0 ? o : b,
+      kr: KR[pick(r, "kraljic", "muster").trim().toLowerCase()] ?? "Hebel",
+      nw: /^(ja|yes|1|x)$/i.test(pick(r, "neu").trim()),
+      lz: Number.isFinite(lz) && lz >= 0 && lz < 104 ? lz : 4,
+      mk: Number.isFinite(mk) && mk >= 1 && mk <= 53 ? mk : 20,
+      src: pick(r, "quelle").slice(0, 120), sp: pick(r, "spar").slice(0, 20)
+    });
+  });
+  return { pakete, fehler };
 }

@@ -1,5 +1,5 @@
 /** Angebote einlesen, KI-Analyse, KI-Protokoll und Budget. */
-import { bieterFuer, freigabestufe, preisspiegelAusAngeboten, simulierePreisspiegel, STUFE, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
+import { bewertung, bieterFuer, freigabestufe, preisspiegelAusAngeboten, simulierePreisspiegel, STUFE, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
@@ -22,6 +22,16 @@ export const ladeAnalysen = (db: Db, mandantId: string, pid: string) => db.query
      FROM ki_lauf k JOIN paket p ON p.id = k.paket_id
     WHERE k.mandant_id = $1 AND p.projekt_id = $2 AND k.art = 'analyse' AND k.status = 'ok'
     ORDER BY k.paket_id, k.erstellt_am DESC`, [mandantId, pid]);
+
+/** Setzt das Bestangebot des Pakets nach eingelesenen Angeboten (Vergleichspreis des bestplatzierten Bieters), damit die Freigabestufe dem echten Wert folgt. */
+export async function aktualisiereBestangebot(db: Db, mandantId: string, pid: string, p: PaketMitId): Promise<number> {
+  const m = await preisspiegelFuer(db, mandantId, pid, p);
+  if (m.quelle !== "angebote" || !m.bid.length) return p.o;
+  const best = bewertung(m)[0]!;
+  const wert = Math.round(m.bid[best.i]!.total * 100) / 100;
+  await db.query("UPDATE paket SET angebot = $1 WHERE id = $2", [wert, p.id]);
+  return wert;
+}
 
 /** Preisspiegel eines Pakets: aus eingelesenen Angeboten, sonst simuliert (Referenzszenario). */
 export async function preisspiegelFuer(db: Db, mandantId: string, pid: string, p: PaketMitId): Promise<Preisspiegel> {
@@ -116,13 +126,14 @@ export async function kiRouten(app: FastifyInstance) {
     const { id: laufId, erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: p.id, benutzer: b.id, art: "angebot_lesen" },
       () => ki.leseAngebot({ name: dateiname, mime: istPdf ? "application/pdf" : mime, daten }, { bkp, paket: p.n, lv: pos.map(x => ({ nr: x.nr, text: x.t, menge: x.q, einheit: x.u })) }));
     const a = await db.tx(async t => {
-      const [a] = await t.query<{ id: string; erstellt_am: string }>(
+      const [a] = await t.query<{ id: string; erstellt_am: string; paket_angebot?: number }>(
         "INSERT INTO angebot (mandant_id, paket_id, bieter_name, dateiname, daten, ki_lauf_id, benutzer_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, erstellt_am",
         [b.mandant_id, p.id, erg.daten.bieter.slice(0, 200), dateiname, JSON.stringify(erg.daten), laufId, b.id]);
+      a!.paket_angebot = await aktualisiereBestangebot(t, b.mandant_id, pid, p);
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "angebot.eingelesen", objekt: `BKP ${bkp}`, details: { bieter: erg.daten.bieter, dateiname, positionen: erg.daten.positionen.length, ki: erg.simuliert ? "regelbasiert" : erg.modell } });
       return a!;
     });
-    return reply.code(201).send({ id: a.id, bkp, bieter_name: erg.daten.bieter, dateiname, daten: erg.daten, erstellt_am: a.erstellt_am, benutzer: b.name, ki: { modell: erg.modell, simuliert: erg.simuliert, kosten_usd: erg.kostenUsd } });
+    return reply.code(201).send({ id: a.id, bkp, bieter_name: erg.daten.bieter, dateiname, daten: erg.daten, erstellt_am: a.erstellt_am, benutzer: b.name, paket_angebot: a.paket_angebot, ki: { modell: erg.modell, simuliert: erg.simuliert, kosten_usd: erg.kostenUsd } });
   });
 
   app.delete("/projekte/:pid/pakete/:bkp/angebote/:id", async req => {
@@ -134,8 +145,9 @@ export async function kiRouten(app: FastifyInstance) {
       if ((await t.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length) throw new Fehler(409, "Das Paket ist vergeben; Angebote bleiben als Beleg erhalten");
       const [a] = await t.query<{ bieter_name: string }>("DELETE FROM angebot WHERE id = $1 AND paket_id = $2 AND mandant_id = $3 RETURNING bieter_name", [id, p.id, b.mandant_id]);
       if (!a) throw new Fehler(404, "Angebot nicht gefunden");
+      const paket_angebot = await aktualisiereBestangebot(t, b.mandant_id, pid, p);
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "angebot.entfernt", objekt: `BKP ${bkp}`, details: { bieter: a.bieter_name } });
-      return { ok: true };
+      return { ok: true, paket_angebot };
     });
   });
 
