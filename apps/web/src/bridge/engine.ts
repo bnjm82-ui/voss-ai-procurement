@@ -7,11 +7,11 @@ import {
   AGT, ART, GEWICHTUNG, MAN, MUSTER, REGELN, STUFE, STUFE_TXT, STUFE_WER,
   bestellKW, bewertung, bieterFuer as bieterFuerCore, chf, chfk, freigabestufe, n2, pct,
   portfolio as portfolioCore, regelwerk, simulierePreisspiegel,
-  type Bieter, type Paket, type Preisspiegel, type Szenario
+  type Bieter, type LvZeile, type Paket, type Preisspiegel, type Szenario
 } from "@voss/core";
-import type { Store } from "./store";
+export interface DatenQuelle { bieter(): Bieter[] | null; lv(k: string): LvZeile[] | null; }
 
-export function createEngine(VD: Szenario, store: Store) {
+export function createEngine(VD: Szenario, store: DatenQuelle) {
   const state = regelwerk(VD.schwellen);
   const cache: Record<string, Preisspiegel> = {};
   const bieterFuer = (k: string): Bieter[] => bieterFuerCore(k, store.bieter() ?? VD.BIETER, VD.BIETER);

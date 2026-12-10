@@ -1,0 +1,65 @@
+/**
+ * Start der App. Mit Server: Anmeldung, Projektdaten aus der API, Freigaben und Regelwerk werden gespeichert.
+ * Ohne Server (z. B. statische Vorführung): Offline-Demo mit dem fiktiven Referenzszenario wie in Cockpit 2.0.
+ */
+import * as THREE from "three";
+import { REFERENZSZENARIO, type Szenario } from "@voss/core";
+import { api, ApiFehler, type Ich } from "./api";
+import { createEngine } from "./bridge/engine";
+import { createServerStore } from "./bridge/server-store";
+import { createStore } from "./bridge/store";
+import { anmelden } from "./login";
+import { verbinde, type EntscheidServer } from "./integration";
+
+const w = window as unknown as Record<string, unknown>;
+
+async function ladeAnsichten() {
+  // Reihenfolge wie in Cockpit 2.0; die Ansichten lesen beim Laden die globalen Objekte
+  await import("./legacy/bim.js");
+  await import("./legacy/i18n.js");
+  await import("./legacy/views.js");
+  await import("./legacy/app.js");
+}
+
+async function serverErreichbar(): Promise<boolean> {
+  try { const r = await fetch("/api/health", { credentials: "same-origin" }); return r.ok && (await r.json()).ok === true; }
+  catch { return false; }
+}
+
+function hinweis(titel: string, text: string) {
+  document.querySelector("#view")!.innerHTML = `<div class="card" style="max-width:640px"><h3>${titel}</h3><p class="sub">${text}</p></div>`;
+}
+
+export async function starte() {
+  w.THREE = THREE;
+  if (!(await serverErreichbar())) {
+    const VD = structuredClone(REFERENZSZENARIO), store = createStore();
+    Object.assign(w, { VD, VSTORE: store, VE: createEngine(VD, store) });
+    document.body.classList.add("offline");
+    await ladeAnsichten();
+    return;
+  }
+
+  let ich: Ich;
+  try { ich = await api<Ich>("GET", "/api/auth/me"); }
+  catch (e) {
+    if (!(e instanceof ApiFehler) || e.status !== 401) throw e;
+    await anmelden();
+    ich = await api<Ich>("GET", "/api/auth/me");
+  }
+  const projekte = await api<{ id: string; name: string }[]>("GET", "/api/projekte");
+  if (!projekte.length) {
+    hinweis("Noch kein Projekt", "In diesem Mandanten ist noch kein Projekt angelegt. Projekte und BKP-Pakete lassen sich in einer der nächsten Ausbaustufen direkt importieren.");
+    return;
+  }
+  const pid = projekte[0]!.id;
+  const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[] }>("GET", `/api/projekte/${pid}/cockpit`);
+  const VD: Szenario = { projekt: { ...d.projekt, fiktiv: ich.mandant.demo }, schwellen: { ...REFERENZSZENARIO.schwellen }, P: d.P, LV: d.LV, BIETER: d.BIETER };
+  const store = createServerStore(VD, ich, pid);
+  const VE = createEngine(VD, store);
+  Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });
+  Object.assign(VE.state.regeln, d.regelwerk.regeln);
+  Object.assign(w, { VD, VSTORE: store, VE });
+  await ladeAnsichten();
+  verbinde({ ich, projektId: pid, entscheide: d.entscheide });
+}

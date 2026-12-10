@@ -15,9 +15,10 @@
     bieter: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.6c2.6.1 4.6 1.8 5.3 4.9"/>',
     bim: '<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>',
     kpi: '<path d="M3 20h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="13" width="3" height="5" rx="1"/>',
+    admin: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.8 3.7-6 7-6s6.1 2.2 7 6"/><path d="M19 3l1.2 2.4 2.6.4-1.9 1.8.5 2.6L19 9l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/>',
     data: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'
   };
-  const NAV = [["home", "nav_home"], ["flow", "nav_flow"], ["port", "nav_port"], ["bieter", "nav_bieter"], ["bim", "nav_bim"], ["kpi", "nav_kpi"], ["sep"], ["data", "nav_data"]];
+  const NAV = [["home", "nav_home"], ["flow", "nav_flow"], ["port", "nav_port"], ["bieter", "nav_bieter"], ["bim", "nav_bim"], ["kpi", "nav_kpi"], ["sep"], ["data", "nav_data"], ["admin", "nav_admin"]];
   const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 
   /* ---------- Bausteine ---------- */
@@ -42,7 +43,7 @@
   /* ---------- Übersicht ---------- */
   const FEED = [];
   function feedItem() {
-    const p = P()[Math.floor(Math.random() * 30)], l = VE.level(p).l, B = VE.bieterFuer(p.k);
+    const p = P()[Math.floor(Math.random() * P().length)], l = VE.level(p).l, B = VE.bieterFuer(p.k);
     const T = [
       ["📐", "BIM-Agent", `Mengen für BKP ${p.k} aus ${p.src} extrahiert: ${p.q}`],
       ["📝", "LV-Agent", `Leistungsverzeichnis BKP ${p.k} „${p.n}“ erstellt (${(VD.LV[p.k] || []).length} Positionen)`],
@@ -207,7 +208,7 @@
       <input class="search" id="pq" placeholder="Suchen: BKP oder Gewerk" value="${esc(PF.q)}"><div class="seg" id="pf">${["all", "A", "B", "C"].map(x => `<button data-f="${x}" class="${PF.f === x ? "on" : ""}">${x === "all" ? "Alle" : "Stufe " + x}</button>`).join("")}</div></div>
       <div class="tbl" style="max-height:640px"><table><thead><tr><th>BKP</th><th>Gewerk</th><th>Art</th><th>Muster</th><th class="r">Budget</th><th class="r">Angebot</th><th class="r">Δ</th><th class="r">Bestellen</th><th>Freigabe</th></tr></thead><tbody>
       ${rows.map(({ p, lv }) => { const d = (p.o / p.b - 1) * 100; return `<tr class="click" data-open="${p.k}"><td><b>${p.k}</b></td><td>${esc(p.n)}<br><small class="muted">${esc(p.q)}</small></td><td>${p.a}</td><td><span class="nw"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${KC[p.kr]};margin-right:6px"></i>${VE.MUSTER[p.kr]}</span></td><td class="r">${Math.round(p.b).toLocaleString("de-CH")}</td><td class="r">${Math.round(p.o).toLocaleString("de-CH")}</td><td class="r nw" style="color:${d > 0 ? "var(--bad)" : "var(--ok)"}">${VE.pct(d)}</td><td class="r nw">KW ${VE.bestellKW(p)}</td><td data-tip="${esc(lv.f.map(f => VE.REGELN.find(r => r.id === f).t).join("<br>") || "nur Wertgrenze")}">${stTag(lv.l)}</td></tr>`; }).join("")}</tbody></table></div>
-      <p class="foot-note">${rows.length} von 30 Paketen · Beträge in CHF netto · Art: L Lieferung, W Werkleistung, LW Lieferung mit Montage</p></div>
+      <p class="foot-note">${rows.length} von ${P().length} Paketen · Beträge in CHF netto · Art: L Lieferung, W Werkleistung, LW Lieferung mit Montage</p></div>
       <div class="card"><h3>Kraljic-Matrix</h3><p class="sub">Vier Beschaffungsmuster steuern, wie viel der Agent selbst tun darf.</p>
        <div class="quad">${quadOrder.map(q => { const L = P().filter(p => p.kr === q[0]); return `<div style="border-top:3px solid ${KC[q[0]]}"><b>${q[1]}</b><small>${q[0]} · ${q[2]} · ${L.length} Pakete</small><div class="chips">${L.map(p => `<span class="chip" data-open="${p.k}" data-tip="${esc(p.n)} · ${VE.chf(p.o)}">${p.k}</span>`).join("")}</div></div>`; }).join("")}</div>
        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);margin-top:6px"><span>← Versorgungsrisiko hoch (oben)</span><span>Einkaufsvolumen hoch (rechts) →</span></div>
@@ -309,16 +310,16 @@
     const tplL = "BKP;Text;Menge;Einheit;Gewicht\n281;Vinyl-Designbelag verklebt;1640;m²;70\n281;Sockelleisten;1900;m;10\n";
     const html = explain("Eigene Daten einspielen.", "Bieterlisten und Leistungsverzeichnisse lassen sich als CSV (Excel: „Speichern unter… CSV“) hineinziehen. Die App erkennt die Spalten selbst und rechnet sofort mit den neuen Daten. Die Daten bleiben lokal auf diesem Gerät.") +
       `<div class="grid g2"><div class="card"><h3>Bieterliste</h3><p class="sub">Aktiv: ${inf.bieter ? inf.bieter + " importierte Bieter" : "Platzhalter (" + VD.BIETER.length + " fiktive Bieter)"}</p><div class="drop" data-kind="bieter">CSV hier ablegen oder <label class="btn sm" style="display:inline-flex">Datei wählen<input type="file" accept=".csv,.txt" hidden data-kind="bieter"></label></div><p class="foot-note">Spalten: Firma, Ort, Kanton, Land, BKP (mehrere mit Leerzeichen), Praequalifiziert, Bewertung, ISO, Nachhaltigkeit, Neu · <a href="#" data-tpl="b">Vorlage herunterladen</a></p></div>
-      <div class="card"><h3>Leistungsverzeichnisse</h3><p class="sub">Aktiv: ${inf.lv ? inf.lv + " BKP mit eigenem LV" : "Beispiel-LV für alle 30 BKP"}</p><div class="drop" data-kind="lv">CSV hier ablegen oder <label class="btn sm" style="display:inline-flex">Datei wählen<input type="file" accept=".csv,.txt" hidden data-kind="lv"></label></div><p class="foot-note">Spalten: BKP, Text, Menge, Einheit, Gewicht (Kostenanteil) · <a href="#" data-tpl="l">Vorlage herunterladen</a></p></div></div>
-      <div class="card" style="margin-top:18px"><div class="hd"><div><h3>BKP-Struktur im Projekt</h3><p class="sub">Baukostenplan SN 506 500 (Vergabeeinheiten), 30 Arbeitsgattungen</p></div><button class="btn sm bad" id="dreset">Importe zurücksetzen</button></div>
+      <div class="card"><h3>Leistungsverzeichnisse</h3><p class="sub">Aktiv: ${inf.lv ? inf.lv + " BKP mit eigenem LV" : "Beispiel-LV für alle " + P().length + " BKP"}</p><div class="drop" data-kind="lv">CSV hier ablegen oder <label class="btn sm" style="display:inline-flex">Datei wählen<input type="file" accept=".csv,.txt" hidden data-kind="lv"></label></div><p class="foot-note">Spalten: BKP, Text, Menge, Einheit, Gewicht (Kostenanteil) · <a href="#" data-tpl="l">Vorlage herunterladen</a></p></div></div>
+      <div class="card" style="margin-top:18px"><div class="hd"><div><h3>BKP-Struktur im Projekt</h3><p class="sub">Baukostenplan SN 506 500 (Vergabeeinheiten), 30 Arbeitsgattungen</p></div>${window.VSTORE.reset ? '<button class="btn sm bad" id="dreset">Importe zurücksetzen</button>' : ""}</div>
       <div class="grid g3">${[["1", "Vorbereitungsarbeiten"], ["2", "Gebäude"], ["9", "Ausstattung"]].map(g => `<div><b>BKP ${g[0]} · ${g[1]}</b><table><tbody>${P().filter(p => p.k[0] === g[0]).map(p => `<tr class="click" data-open="${p.k}"><td><b>${p.k}</b></td><td>${esc(p.n)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div></div>
       <p class="foot-note" id="dmsg"></p>`;
     return { title: t("nav_data"), html, mount() {
-      const handle = (kind, file) => { const r = new FileReader(); r.onload = () => { const rows = window.VSTORE.csv(r.result); const n = kind === "bieter" ? window.VSTORE.importBieter(rows) : window.VSTORE.importLV(rows); VE.clear(); window.VAPP.render(); $("#dmsg").textContent = `${n} ${kind === "bieter" ? "Bieter" : "BKP-Leistungsverzeichnisse"} importiert.`; }; r.readAsText(file, "utf-8"); };
+      const handle = (kind, file) => { const r = new FileReader(); r.onload = async () => { const m = $("#dmsg"); m.textContent = "Wird importiert …"; try { const n = await window.VSTORE.importDatei(kind, r.result, file.name); VE.clear(); window.VAPP.render(); $("#dmsg").textContent = `${n} ${kind === "bieter" ? "Bieter" : "BKP-Leistungsverzeichnisse"} importiert.`; } catch (e) { m.textContent = "Import fehlgeschlagen: " + e.message; } }; r.readAsText(file, "utf-8"); };
       $$(".drop").forEach(d => { d.addEventListener("dragover", e => { e.preventDefault(); d.classList.add("hover"); }); d.addEventListener("dragleave", () => d.classList.remove("hover")); d.addEventListener("drop", e => { e.preventDefault(); d.classList.remove("hover"); if (e.dataTransfer.files[0]) handle(d.dataset.kind, e.dataTransfer.files[0]); }); });
       $$("input[type=file]").forEach(i => i.addEventListener("change", () => i.files[0] && handle(i.dataset.kind, i.files[0])));
       $$("[data-tpl]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); const b = new Blob(["﻿" + (a.dataset.tpl === "b" ? tplB : tplL)], { type: "text/csv" }); const u = URL.createObjectURL(b); const l = document.createElement("a"); l.href = u; l.download = a.dataset.tpl === "b" ? "Vorlage_Bieterliste.csv" : "Vorlage_LV.csv"; l.click(); }));
-      $("#dreset").onclick = () => { window.VSTORE.reset(); VE.clear(); window.VAPP.render(); };
+      if ($("#dreset")) $("#dreset").onclick = () => { window.VSTORE.reset(); VE.clear(); window.VAPP.render(); };
     } };
   }
 

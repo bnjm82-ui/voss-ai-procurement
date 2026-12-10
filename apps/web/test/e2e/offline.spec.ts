@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// Offline-Demo: ohne Server läuft das Cockpit wie bisher mit dem fiktiven Referenzszenario
+
 /** Sammelt Laufzeitfehler, damit jeder Test sicherstellt, dass die Ansicht fehlerfrei lädt. */
 function fehler(page: Page) {
   const errs: string[] = [];

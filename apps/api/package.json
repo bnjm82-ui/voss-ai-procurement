@@ -1,0 +1,31 @@
+{
+  "name": "@voss/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server der Voss AI Procurement Plattform: API, Datenbank, Login, Rollen, Freigaben, Audit-Trail",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "migrate": "tsx src/cli.ts migrate",
+    "seed:demo": "tsx src/cli.ts seed-demo",
+    "typecheck": "tsc --noEmit",
+    "cli": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "@voss/core": "^0.1.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,107 @@
+/**
+ * Verbindet die Cockpit-Ansichten mit dem Server: Freigaben speichern, Regelwerk speichern,
+ * Rechte der Rolle in der Oberfläche umsetzen, Benutzerfeld mit Abmelden, Ansicht "Verwaltung".
+ */
+import { adminView } from "./admin";
+import { api, type Ich } from "./api";
+import { esc, frage, meldung } from "./ui";
+
+export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
+
+const ROLLE: Record<string, string> = { admin: "Administration", geschaeftsleitung: "Geschäftsleitung", einkaufsleitung: "Einkaufsleitung", einkauf: "Einkauf", lesen: "Nur lesen" };
+const ART: Record<EntscheidServer["art"], string> = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" };
+const KIND = { ok: "freigabe", neg: "verhandeln", rej: "ablehnen" } as const;
+
+export function verbinde({ ich, projektId, entscheide }: { ich: Ich; projektId: string; entscheide: EntscheidServer[] }) {
+  const g = window as any, V = g.VVIEWS, F = V.F, VE = g.VE, VAPP = g.VAPP;
+  const $ = (s: string) => document.querySelector<HTMLElement>(s);
+  let liste = [...entscheide];
+
+  /* ---------- Freigaben aus dem Server übernehmen ---------- */
+  const zeit = (z: string) => new Date(z).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "short" });
+  const zeile = (e: EntscheidServer) => esc(`${zeit(e.erstellt_am)} · ${ART[e.art]} durch ${e.benutzer} (${ROLLE[e.rolle] ?? e.rolle}), Stufe ${VE.STUFE[e.stufe]}${e.art === "freigabe" && e.bieter_name ? `: ${e.bieter_name}, ${VE.chf(e.betrag ?? 0)}` : ""}${e.begruendung ? ` · „${e.begruendung}“` : ""}`);
+  function uebernehme() {
+    for (const k of Object.keys(F.dec)) delete F.dec[k];
+    const jeBkp: Record<string, EntscheidServer[]> = {};
+    for (const e of liste) (jeBkp[e.bkp] ??= []).push(e);
+    for (const [bkp, E] of Object.entries(jeBkp)) {
+      F.ran[bkp] = true;
+      const fr = E.find(e => e.art === "freigabe");
+      if (fr) F.dec[bkp] = { kind: "ok", txt: esc(`${ART.freigabe} durch ${fr.benutzer} (${ROLLE[fr.rolle] ?? fr.rolle})`), log: E.map(zeile) };
+    }
+  }
+  uebernehme();
+
+  const orig = V.decide;
+  V.decide = async (kind: keyof typeof KIND) => {
+    // Live-Demo: reine Vorführung, nichts wird gespeichert
+    if (F.auto) { orig(kind); if (F.dec[F.k]) F.dec[F.k].txt = "Demo: " + F.dec[F.k].txt; VAPP.render(); return; }
+    const art = KIND[kind];
+    let begruendung = "";
+    if (art !== "freigabe") {
+      const b = await frage(art === "verhandeln" ? "Zurück an die Verhandlung" : "Vergabe ablehnen", "Bitte kurz begründen. Die Begründung steht im Prüfprotokoll.");
+      if (b === null) return;
+      begruendung = b;
+    }
+    try {
+      const e = await api<EntscheidServer>("POST", `/api/projekte/${projektId}/pakete/${encodeURIComponent(F.k)}/entscheide`, { art, begruendung });
+      liste.push(e);
+      uebernehme();
+      VAPP.render();
+      meldung(art === "freigabe" ? `BKP ${e.bkp} freigegeben und protokolliert` : `BKP ${e.bkp}: ${ART[art]} (protokolliert)`);
+    } catch (x) { meldung((x as Error).message, "fehler"); }
+  };
+  // Nach der Live-Demo wieder den gespeicherten Stand zeigen
+  document.addEventListener("click", ev => {
+    if ((ev.target as Element).closest("#demo")) setTimeout(() => { if (!F.auto) { uebernehme(); VAPP.render(); } }, 0);
+  });
+
+  /* ---------- Regelwerk speichern ---------- */
+  let regelTimer: ReturnType<typeof setTimeout> | undefined;
+  const speichereRegelwerk = () => {
+    if (F.auto || !ich.rechte.regelwerk) return;
+    clearTimeout(regelTimer);
+    regelTimer = setTimeout(async () => {
+      const S = VE.state;
+      try { await api("PUT", "/api/regelwerk", { A: S.A, B: S.B, regeln: S.regeln }); meldung("Regelwerk gespeichert und protokolliert"); }
+      catch (x) {
+        meldung((x as Error).message, "fehler");
+        const r = await api<{ A: number; B: number; regeln: Record<string, boolean> }>("GET", "/api/regelwerk");
+        Object.assign(S, { A: r.A, B: r.B }); Object.assign(S.regeln, r.regeln); VE.clear(); VAPP.render();
+      }
+    }, 300);
+  };
+  document.addEventListener("change", ev => { const t = ev.target as Element; if (t.matches("#ga, #gb, [data-rule]")) speichereRegelwerk(); });
+  document.addEventListener("click", ev => { if ((ev.target as Element).closest("#greset")) setTimeout(speichereRegelwerk, 0); });
+
+  /* ---------- Rechte in der Oberfläche ---------- */
+  const view = $("#view")!;
+  const hinweis = (anker: Element, id: string, text: string) => {
+    if (document.getElementById(id)) return;
+    const p = document.createElement("p"); p.id = id; p.className = "rechte-hinweis"; p.textContent = text; anker.prepend(p);
+  };
+  const rechte = () => {
+    if (!ich.rechte.regelwerk && $("#ga")) {
+      view.querySelectorAll<HTMLInputElement | HTMLButtonElement>("#ga, #gb, [data-rule], #greset").forEach(el => (el.disabled = true));
+      hinweis($("#ga")!.closest(".card")!, "rw-hinweis", "Nur Geschäftsleitung und Administration können das Regelwerk ändern.");
+    }
+    if (!ich.rechte.importieren && view.querySelector(".drop")) {
+      view.querySelectorAll<HTMLElement>(".drop").forEach(d => { d.innerHTML = "Ihre Rolle darf keine Daten importieren."; d.classList.add("aus"); });
+    }
+  };
+  new MutationObserver(rechte).observe(view, { childList: true });
+  rechte();
+
+  /* ---------- Benutzerfeld, Kennzeichnung, Verwaltung ---------- */
+  const box = document.createElement("div");
+  box.className = "userbox";
+  box.innerHTML = `<div><b>${esc(ich.name)}</b><small>${esc(ich.rolleText)} · ${esc(ich.mandant.name)}</small></div><button class="btn sm" id="logout" title="Abmelden">Abmelden</button>`;
+  $(".side .foot")!.before(box);
+  $("#logout")!.addEventListener("click", async () => { await api("POST", "/api/auth/logout").catch(() => undefined); location.hash = ""; location.reload(); });
+  if (!ich.mandant.demo) {
+    $(".pill.fk")?.remove();
+    const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
+  }
+  V.admin = adminView(ich);
+  VAPP.render();
+}

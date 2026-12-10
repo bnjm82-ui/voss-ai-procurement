@@ -1,6 +1,6 @@
 /**
  * Lokaler Datenspeicher (importierte Bieterlisten und LV) im Browser.
- * Wird in Etappe 2 durch die Server-API ersetzt; die Schnittstelle bleibt gleich.
+ * Nur im Offline-Demo-Modus ohne Server; im Normalbetrieb gilt der Server-Speicher (server-store.ts).
  */
 import { bieterAusCsv, lvAusCsv, parseCsv, type Bieter, type CsvZeile, type LvZeile } from "@voss/core";
 
@@ -17,6 +17,7 @@ export function createStore(storage: Storage | undefined = globalThis.localStora
     csv: parseCsv,
     importBieter(rows: CsvZeile[]) { S.bieter = bieterAusCsv(rows); save(); return S.bieter.length; },
     importLV(rows: CsvZeile[]) { S.lv = lvAusCsv(rows); save(); return Object.keys(S.lv).length; },
+    async importDatei(kind: "bieter" | "lv", text: string, _name?: string) { const rows = parseCsv(text); return kind === "bieter" ? this.importBieter(rows) : this.importLV(rows); },
     bieter: () => S.bieter ?? null,
     lv: (k: string) => S.lv?.[k] ?? null,
     info: () => ({ bieter: S.bieter?.length ?? 0, lv: S.lv ? Object.keys(S.lv).length : 0 }),

@@ -1,0 +1,90 @@
+/** Ansicht "Verwaltung": eigenes Konto, Benutzer und Rollen, Prüfprotokoll. */
+import { api, type Ich } from "./api";
+import { esc, meldung } from "./ui";
+
+const ROLLEN: [string, string][] = [["geschaeftsleitung", "Geschäftsleitung"], ["einkaufsleitung", "Einkaufsleitung"], ["einkauf", "Einkauf"], ["lesen", "Nur lesen"], ["admin", "Administration"]];
+const rolleText = (r: string) => ROLLEN.find(x => x[0] === r)?.[1] ?? r;
+const zeit = (z: string) => new Date(z).toLocaleString("de-CH", { dateStyle: "short", timeStyle: "medium" });
+
+interface BenutzerZeile { id: string; email: string; name: string; rolle: string; aktiv: boolean; }
+interface AuditZeile { id: number; zeit: string; aktion: string; objekt: string; details: Record<string, unknown>; benutzer: string | null; hash: string; }
+
+const AKTION: Record<string, string> = {
+  login: "Anmeldung", "login.fehlgeschlagen": "Anmeldung fehlgeschlagen", "passwort.geaendert": "Passwort geändert",
+  "entscheid.freigabe": "Vergabe freigegeben", "entscheid.verhandeln": "Zurück an Verhandlung", "entscheid.ablehnen": "Vergabe abgelehnt",
+  "regelwerk.geaendert": "Regelwerk geändert", "bieter.importiert": "Bieterliste importiert", "lv.importiert": "LV importiert",
+  "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen"
+};
+
+function detailText(a: AuditZeile): string {
+  const d = a.details ?? {};
+  if (a.aktion.startsWith("entscheid.")) return `Stufe ${d.stufe}${d.bieter ? ` · ${d.bieter}` : ""}${typeof d.betrag === "number" ? ` · CHF ${Math.round(d.betrag).toLocaleString("de-CH")}` : ""}${d.begruendung ? ` · „${d.begruendung}“` : ""}`;
+  if (a.aktion === "regelwerk.geaendert") { const v = d.vorher as any, n = d.nachher as any; return `A ${v?.A} → ${n?.A}, B ${v?.B} → ${n?.B}`; }
+  if (a.aktion === "benutzer.angelegt") return `Rolle ${rolleText(String(d.rolle))}`;
+  if (a.aktion === "benutzer.geaendert") { const n = d.nachher as any; return `Rolle ${rolleText(n?.rolle)}, ${n?.aktiv ? "aktiv" : "deaktiviert"}`; }
+  if (typeof d.anzahl === "number") return `${d.anzahl} Einträge`;
+  return "";
+}
+
+export function adminView(ich: Ich) {
+  return () => ({
+    title: "Verwaltung",
+    crumb: `${ich.mandant.name}`,
+    html: `<div class="grid g2" style="margin-bottom:18px">
+      <div class="card"><h3>Mein Konto</h3><p class="sub">${esc(ich.name)} · ${esc(ich.email)} · <b>${esc(ich.rolleText)}</b></p>
+        <form id="pwform" class="form"><label>Bisheriges Passwort<input type="password" name="alt" autocomplete="current-password" required></label>
+        <label>Neues Passwort (mind. 10 Zeichen)<input type="password" name="neu" minlength="10" autocomplete="new-password" required></label>
+        <button class="btn pri sm">Passwort ändern</button></form></div>
+      <div class="card"><h3>Rollen und Freigaben</h3><p class="sub">Wer darf was</p><table><tbody>
+        <tr><td><b>Stufe A</b></td><td class="muted">Einkauf bestätigt die autonome Vergabe des Agenten</td></tr>
+        <tr><td><b>Stufe B</b></td><td class="muted">Einkaufsleitung oder Geschäftsleitung gibt frei</td></tr>
+        <tr><td><b>Stufe C</b></td><td class="muted">Nur die Geschäftsleitung gibt frei</td></tr>
+        <tr><td><b>Regelwerk</b></td><td class="muted">Geschäftsleitung und Administration</td></tr>
+        <tr><td><b>Prüfprotokoll</b></td><td class="muted">Einkaufsleitung, Geschäftsleitung, Administration</td></tr>
+        <tr><td><b>Benutzer</b></td><td class="muted">Administration (entscheidet selbst nie über Vergaben)</td></tr></tbody></table></div></div>
+      ${ich.rechte.benutzer ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>Benutzer</h3><p class="sub">Konten im Mandanten ${esc(ich.mandant.name)}</p></div></div>
+        <div class="tbl"><table><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead><tbody id="ulist"><tr><td colspan="4" class="muted">Lädt …</td></tr></tbody></table></div>
+        <form id="uform" class="form inline"><input name="name" placeholder="Name" required maxlength="120"><input name="email" type="email" placeholder="E-Mail" required>
+          <select name="rolle" class="sel">${ROLLEN.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select>
+          <input name="passwort" type="password" placeholder="Startpasswort (mind. 10 Zeichen)" minlength="10" autocomplete="new-password" required><button class="btn pri sm">Benutzer anlegen</button></form></div>` : ""}
+      ${ich.rechte.audit ? `<div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><span id="kette" class="tag">prüft …</span></div>
+        <div class="tbl" style="max-height:560px"><table><thead><tr><th>Zeit</th><th>Person</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div></div>` : ""}`,
+    mount() {
+      const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
+      $("#pwform")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        const f = e.target as HTMLFormElement, fd = new FormData(f);
+        try { await api("POST", "/api/auth/passwort", { alt: fd.get("alt"), neu: fd.get("neu") }); f.reset(); meldung("Passwort geändert. Andere Sitzungen wurden beendet."); }
+        catch (x) { meldung((x as Error).message, "fehler"); }
+      });
+      const ladeBenutzer = async () => {
+        const L = await api<BenutzerZeile[]>("GET", "/api/benutzer");
+        const tb = $("#ulist"); if (!tb) return;
+        tb.innerHTML = L.map(u => `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td>
+          <td>${u.id === ich.id ? esc(rolleText(u.rolle)) : `<select class="sel" data-uid="${u.id}" data-f="rolle">${ROLLEN.map(r => `<option value="${r[0]}" ${r[0] === u.rolle ? "selected" : ""}>${r[1]}</option>`).join("")}</select>`}</td>
+          <td>${u.id === ich.id ? '<span class="tag okk">Sie</span>' : `<label class="nw"><input type="checkbox" data-uid="${u.id}" data-f="aktiv" ${u.aktiv ? "checked" : ""}> aktiv</label>`}</td></tr>`).join("");
+        tb.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-uid]").forEach(el => el.addEventListener("change", async () => {
+          const body = el.dataset.f === "aktiv" ? { aktiv: (el as HTMLInputElement).checked } : { rolle: el.value };
+          try { await api("PATCH", `/api/benutzer/${el.dataset.uid}`, body); meldung("Gespeichert"); ladeAudit(); }
+          catch (x) { meldung((x as Error).message, "fehler"); ladeBenutzer(); }
+        }));
+      };
+      $("#uform")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        const f = e.target as HTMLFormElement, fd = new FormData(f);
+        try { await api("POST", "/api/benutzer", Object.fromEntries(fd)); f.reset(); meldung("Benutzer angelegt"); ladeBenutzer(); ladeAudit(); }
+        catch (x) { meldung((x as Error).message, "fehler"); }
+      });
+      const ladeAudit = async () => {
+        if (!ich.rechte.audit) return;
+        const d = await api<{ kette: { ok: boolean; eintraege: number; bruchBei?: number }; eintraege: AuditZeile[] }>("GET", "/api/audit?limit=300");
+        const k = $("#kette"), tb = $("#alist"); if (!k || !tb) return;
+        k.className = "tag " + (d.kette.ok ? "okk" : "bad");
+        k.textContent = d.kette.ok ? `✓ Kette intakt · ${d.kette.eintraege} Einträge` : `✕ Manipulation ab Eintrag ${d.kette.bruchBei}`;
+        tb.innerHTML = d.eintraege.map(a => `<tr title="Hash ${esc(a.hash.slice(0, 16))}…"><td class="nw">${esc(zeit(a.zeit))}</td><td>${esc(a.benutzer ?? "System")}</td><td>${esc(AKTION[a.aktion] ?? a.aktion)}</td><td>${esc(a.objekt)}</td><td class="muted">${esc(detailText(a))}</td></tr>`).join("");
+      };
+      if (ich.rechte.benutzer) ladeBenutzer().catch(x => meldung(x.message, "fehler"));
+      ladeAudit().catch(x => meldung(x.message, "fehler"));
+    }
+  });
+}

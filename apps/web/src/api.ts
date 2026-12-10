@@ -1,0 +1,23 @@
+/** Zugriff auf die Server-API. Schreibende Anfragen tragen den Header x-voss (CSRF-Schutz). */
+export class ApiFehler extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function api<T = unknown>(method: string, url: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method,
+    credentials: "same-origin",
+    headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(method !== "GET" ? { "x-voss": "1" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!r.ok) throw new ApiFehler(r.status, data?.fehler ?? `Fehler ${r.status}`);
+  return data as T;
+}
+
+export interface Ich {
+  id: string; email: string; name: string; rolle: string; rolleText: string;
+  mandant: { id: string; name: string; demo: boolean };
+  rechte: { importieren: boolean; regelwerk: boolean; audit: boolean; benutzer: boolean };
+}

@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+import { DEMO_PASSWORT } from "../../playwright.config";
+
+test.describe.configure({ mode: "serial" });
+
+function fehler(page: Page) {
+  const errs: string[] = [];
+  page.on("pageerror", e => errs.push(e.message));
+  // Erwartete 401/403-Antworten der API erscheinen als Konsolenmeldung des Browsers
+  page.on("console", m => { if (m.type() === "error" && !/status of 40[13]/.test(m.text())) errs.push(m.text()); });
+  return errs;
+}
+
+async function login(page: Page, email: string, ziel = "/#/home") {
+  await page.goto(ziel);
+  await page.getByLabel("E-Mail").fill(email);
+  await page.getByLabel("Passwort").fill(DEMO_PASSWORT);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await expect(page.locator(".userbox")).toBeVisible();
+}
+
+test("ohne Anmeldung erscheint die Anmeldemaske; falsches Passwort wird abgelehnt", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("E-Mail").fill("gl@demo.voss.ai");
+  await page.getByLabel("Passwort").fill("falsch");
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await expect(page.locator("#loginerr")).toContainText("E-Mail oder Passwort falsch");
+});
+
+test("Einkauf sieht das Cockpit, darf Stufe B aber nicht freigeben", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai");
+  await expect(page.locator(".userbox")).toContainText("Eva Kaufmann");
+  await expect(page.locator("#view")).toContainText("Business-Apartments");
+  // BKP 281 Bodenbeläge: Stufe B (Lieferung mit Montage über CHF 25'000)
+  await page.goto("/#/flow?k=281&s=2&ran=1");
+  await page.locator("#approve").click();
+  await expect(page.locator(".toast.fehler")).toContainText("Einkaufsleitung");
+  await expect(page.locator("#approve")).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test("Einkaufsleitung gibt Stufe B frei, Freigabe bleibt nach Neuladen erhalten", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "el@demo.voss.ai", "/#/flow?k=281&s=2&ran=1");
+  await page.goto("/#/flow?k=281&s=2&ran=1");
+  await page.locator("#approve").click();
+  await expect(page.locator(".stamp")).toContainText("Freigegeben durch Elias Lang (Einkaufsleitung)");
+  await page.reload();
+  await page.goto("/#/flow?k=281&s=2");
+  await expect(page.locator(".stamp")).toContainText("Elias Lang");
+  expect(errs).toEqual([]);
+});
+
+test("Gebäudemodell 3D läuft auch mit der Sicherheitsrichtlinie des Servers", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "lesen@demo.voss.ai", "/#/bim?tab=3d");
+  await page.goto("/#/bim?tab=3d");
+  await expect(page.locator("#view canvas")).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test("Nachverhandeln verlangt eine Begründung", async ({ page }) => {
+  await login(page, "gl@demo.voss.ai", "/#/flow?k=221&s=2&ran=1");
+  await page.goto("/#/flow?k=221&s=2&ran=1");
+  await page.locator("#nego").click();
+  await page.locator(".modal textarea").fill("Liefertermin nicht gesichert");
+  await page.getByRole("button", { name: "Bestätigen" }).click();
+  await expect(page.locator(".toast")).toContainText("Zurück an Verhandlung");
+});
+
+test("Nur-Lesen kann das Regelwerk nicht ändern und nichts importieren", async ({ page }) => {
+  await login(page, "lesen@demo.voss.ai", "/#/kpi");
+  await page.goto("/#/kpi");
+  await expect(page.locator("#ga")).toBeDisabled();
+  await expect(page.locator("#rw-hinweis")).toBeVisible();
+  await page.goto("/#/data");
+  await expect(page.locator(".drop").first()).toContainText("keine Daten importieren");
+});
+
+test("Geschäftsleitung ändert das Regelwerk; das Prüfprotokoll zeigt alles und ist intakt", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "gl@demo.voss.ai", "/#/kpi");
+  await page.goto("/#/kpi");
+  await page.locator('[data-rule="werk"]').uncheck();
+  await expect(page.locator(".toast")).toContainText("Regelwerk gespeichert");
+  await page.goto("/#/admin");
+  await expect(page.locator("#kette")).toContainText("Kette intakt");
+  const log = page.locator("#alist");
+  for (const t of ["Regelwerk geändert", "Vergabe freigegeben", "Zurück an Verhandlung", "Anmeldung fehlgeschlagen"]) await expect(log).toContainText(t);
+  expect(errs).toEqual([]);
+});
+
+test("Administration legt einen Benutzer an; Abmelden führt zur Anmeldemaske", async ({ page }) => {
+  await login(page, "admin@demo.voss.ai", "/#/admin");
+  await page.goto("/#/admin");
+  await page.locator('#uform input[name="name"]').fill("Nina Neu");
+  await page.locator('#uform input[name="email"]').fill("nina@demo.voss.ai");
+  await page.locator('#uform select[name="rolle"]').selectOption("einkauf");
+  await page.locator('#uform input[name="passwort"]').fill("nina-passwort-1");
+  await page.getByRole("button", { name: "Benutzer anlegen" }).click();
+  await expect(page.locator("#ulist")).toContainText("nina@demo.voss.ai");
+  await page.locator("#logout").click();
+  await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+});

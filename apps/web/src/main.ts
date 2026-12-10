@@ -1,7 +1,9 @@
-// Reihenfolge ist wichtig: zuerst die globalen Objekte, dann die Ansichten in der Reihenfolge von Cockpit 2.0.
 import "./styles/app.css";
-import "./globals";
-import "./legacy/bim.js";
-import "./legacy/i18n.js";
-import "./legacy/views.js";
-import "./legacy/app.js";
+import "./styles/produkt.css";
+import { starte } from "./start";
+
+starte().catch(e => {
+  console.error(e);
+  const v = document.querySelector("#view");
+  if (v) v.innerHTML = `<div class="card"><h3>Die Anwendung konnte nicht starten</h3><p class="sub">Bitte Seite neu laden. Besteht das Problem weiter, die Administration informieren.</p></div>`;
+});

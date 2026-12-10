@@ -1,0 +1,202 @@
+import {
+  bewertung, bieterAusCsv, bieterFuer, freigabestufe, lvAusCsv, parseCsv, REGELN, simulierePreisspiegel, STUFE,
+  type RegelId, type Stufe
+} from "@voss/core";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { erfordere, Fehler } from "../app.js";
+import { protokolliere, pruefeKette } from "../audit.js";
+import { hashPasswort, passwortGenuegt } from "../auth/passwort.js";
+import { darfEntscheiden, ROLLEN, wer } from "../auth/rollen.js";
+import { ersetzeBieter, ersetzeLv, ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk } from "../daten.js";
+import type { Db } from "../db/index.js";
+import { ich } from "./auth.js";
+
+const ART_TEXT = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" } as const;
+const ProjektParam = z.object({ pid: z.uuid() });
+
+interface EntscheidZeile { id: string; bkp: string; art: keyof typeof ART_TEXT; stufe: Stufe; regeln: string[]; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
+
+async function projektVon(db: Db, mandantId: string, pid: string) {
+  const [p] = await db.query<{ id: string; name: string; kurz: string; ort: string; daten: Record<string, unknown> }>(
+    "SELECT id, name, kurz, ort, daten FROM projekt WHERE id = $1 AND mandant_id = $2", [pid, mandantId]);
+  if (!p) throw new Fehler(404, "Projekt nicht gefunden");
+  return p;
+}
+
+const entscheide = (db: Db, mandantId: string, pid: string) => db.query<EntscheidZeile>(
+  `SELECT e.id, p.bkp, e.art, e.stufe, e.regeln, e.begruendung, e.bieter_name, e.betrag, b.name AS benutzer, b.rolle, e.erstellt_am
+     FROM entscheid e JOIN paket p ON p.id = e.paket_id JOIN benutzer b ON b.id = e.benutzer_id
+    WHERE e.mandant_id = $1 AND p.projekt_id = $2 ORDER BY e.erstellt_am, e.id`, [mandantId, pid]);
+
+export async function apiRouten(app: FastifyInstance) {
+  const db = app.db;
+
+  /* ---------- Projekte ---------- */
+  app.get("/projekte", async req => {
+    const b = erfordere(req, "daten.lesen");
+    return db.query("SELECT id, name, kurz, ort FROM projekt WHERE mandant_id = $1 ORDER BY erstellt_am", [b.mandant_id]);
+  });
+
+  /** Alles, was das Cockpit zum Start eines Projekts braucht */
+  app.get("/projekte/:pid/cockpit", async req => {
+    const b = erfordere(req, "daten.lesen");
+    const { pid } = ProjektParam.parse(req.params);
+    const p = await projektVon(db, b.mandant_id, pid);
+    const [P, LV, BIETER, rw, E] = await Promise.all([ladePakete(db, b.mandant_id, pid), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id), ladeRegelwerk(db, b.mandant_id), entscheide(db, b.mandant_id, pid)]);
+    return {
+      ich: ich(b),
+      projekt: { id: p.id, name: p.name, kurz: p.kurz, ort: p.ort, ...p.daten },
+      regelwerk: rw,
+      P: P.map(({ id: _id, ...rest }) => rest),
+      LV, BIETER, entscheide: E
+    };
+  });
+
+  /** Paket mit Freigabestufe, Preisspiegel und Bewertung */
+  app.get("/projekte/:pid/pakete/:bkp", async req => {
+    const b = erfordere(req, "daten.lesen");
+    const { pid, bkp } = ProjektParam.extend({ bkp: z.string().max(10) }).parse(req.params);
+    await projektVon(db, b.mandant_id, pid);
+    const p = await ladePaket(db, b.mandant_id, pid, bkp);
+    if (!p) throw new Fehler(404, "Paket nicht gefunden");
+    const [rw, lv, bieter] = await Promise.all([ladeRegelwerk(db, b.mandant_id), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id)]);
+    const m = simulierePreisspiegel(p, lv[bkp] ?? [], bieterFuer(bkp, bieter, bieter));
+    const f = freigabestufe(p, rw);
+    return { paket: p, freigabe: { stufe: STUFE[f.l], wer: wer(f.l), regeln: f.f }, preisspiegel: { pos: m.pos, angebote: m.bid.map(x => ({ bieter: x.name, total: x.total, ep: x.ep, auffaelligkeiten: x.flags, fehlend: x.missing })) }, rangliste: bewertung(m) };
+  });
+
+  /* ---------- Freigaben ---------- */
+  app.get("/projekte/:pid/entscheide", async req => {
+    const b = erfordere(req, "daten.lesen");
+    const { pid } = ProjektParam.parse(req.params);
+    await projektVon(db, b.mandant_id, pid);
+    return entscheide(db, b.mandant_id, pid);
+  });
+
+  app.post("/projekte/:pid/pakete/:bkp/entscheide", async (req, reply) => {
+    const b = erfordere(req, "daten.lesen");
+    const { pid, bkp } = ProjektParam.extend({ bkp: z.string().max(10) }).parse(req.params);
+    const { art, begruendung } = z.object({ art: z.enum(["freigabe", "verhandeln", "ablehnen"]), begruendung: z.string().trim().max(2000).default("") }).parse(req.body);
+    await projektVon(db, b.mandant_id, pid);
+    const erg = await db.tx(async t => {
+      const p = await ladePaket(t, b.mandant_id, pid, bkp);
+      if (!p) throw new Fehler(404, "Paket nicht gefunden");
+      // Sperrt das Paket, damit zwei gleichzeitige Freigaben nicht beide durchgehen
+      await t.query("SELECT id FROM paket WHERE id = $1 FOR UPDATE", [p.id]);
+      const rw = await ladeRegelwerk(t, b.mandant_id);
+      const f = freigabestufe(p, rw);
+      if (!darfEntscheiden(b.rolle, f.l))
+        throw new Fehler(403, `Stufe ${STUFE[f.l]}: Entscheid nur durch ${wer(f.l)}${f.l < 2 ? " oder höher" : ""}`);
+      if ((await t.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length)
+        throw new Fehler(409, "Dieses Paket ist bereits vergeben");
+      if (art !== "freigabe" && !begruendung) throw new Fehler(400, "Bitte eine Begründung angeben");
+      const [lv, bieter] = await Promise.all([ladeLv(t, b.mandant_id, pid), ladeBieter(t, b.mandant_id)]);
+      const m = simulierePreisspiegel(p, lv[bkp] ?? [], bieterFuer(bkp, bieter, bieter));
+      const best = m.bid.length ? m.bid[bewertung(m)[0]!.i]! : null;
+      const [e] = await t.query<{ id: string; erstellt_am: string }>(
+        `INSERT INTO entscheid (mandant_id, paket_id, art, stufe, regeln, begruendung, bieter_name, betrag, benutzer_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, erstellt_am`,
+        [b.mandant_id, p.id, art, f.l, f.f, begruendung, best?.name ?? null, best?.total ?? null, b.id]);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: `entscheid.${art}`, objekt: `BKP ${bkp}`,
+        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung } });
+      return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art] };
+    });
+    return reply.code(201).send(erg);
+  });
+
+  /* ---------- Regelwerk ---------- */
+  app.get("/regelwerk", async req => ladeRegelwerk(db, erfordere(req, "daten.lesen").mandant_id));
+
+  app.put("/regelwerk", async req => {
+    const b = erfordere(req, "regelwerk.aendern");
+    const ids = REGELN.map(r => r.id) as [RegelId, ...RegelId[]];
+    const neu = z.object({ A: z.number().min(0).max(1e9), B: z.number().min(0).max(1e9), regeln: z.partialRecord(z.enum(ids), z.boolean()) }).parse(req.body);
+    if (neu.B < neu.A) throw new Fehler(400, "Schwelle B muss mindestens so hoch sein wie Schwelle A");
+    return db.tx(async t => {
+      const alt = await ladeRegelwerk(t, b.mandant_id);
+      const regeln = { ...alt.regeln, ...neu.regeln };
+      await t.query(`INSERT INTO regelwerk (mandant_id, schwelle_a, schwelle_b, regeln, geaendert_am) VALUES ($1, $2, $3, $4, now())
+        ON CONFLICT (mandant_id) DO UPDATE SET schwelle_a = $2, schwelle_b = $3, regeln = $4, geaendert_am = now()`, [b.mandant_id, neu.A, neu.B, JSON.stringify(regeln)]);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "regelwerk.geaendert", objekt: "Regelwerk", details: { vorher: alt, nachher: { A: neu.A, B: neu.B, regeln } } });
+      return { A: neu.A, B: neu.B, regeln };
+    });
+  });
+
+  /* ---------- Importe ---------- */
+  const CsvBody = z.object({ csv: z.string().min(1).max(4 * 1024 * 1024), dateiname: z.string().max(200).default("") });
+
+  app.post("/bieter/import", async req => {
+    const b = erfordere(req, "daten.importieren");
+    const { csv, dateiname } = CsvBody.parse(req.body);
+    const liste = bieterAusCsv(parseCsv(csv));
+    if (!liste.length) throw new Fehler(400, "Keine Bieter in der Datei gefunden");
+    await db.tx(async t => {
+      await ersetzeBieter(t, b.mandant_id, liste);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "bieter.importiert", objekt: dateiname || "CSV", details: { anzahl: liste.length } });
+    });
+    return { anzahl: liste.length, bieter: liste };
+  });
+
+  app.post("/projekte/:pid/lv/import", async req => {
+    const b = erfordere(req, "daten.importieren");
+    const { pid } = ProjektParam.parse(req.params);
+    const { csv, dateiname } = CsvBody.parse(req.body);
+    await projektVon(db, b.mandant_id, pid);
+    const lv = lvAusCsv(parseCsv(csv));
+    if (!Object.keys(lv).length) throw new Fehler(400, "Keine LV-Positionen mit BKP-Nummer in der Datei gefunden");
+    await db.tx(async t => {
+      await ersetzeLv(t, b.mandant_id, pid, lv);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "lv.importiert", objekt: dateiname || "CSV", details: { projekt: pid, bkp: Object.keys(lv) } });
+    });
+    return { anzahl: Object.keys(lv).length, lv };
+  });
+
+  /* ---------- Prüfprotokoll ---------- */
+  app.get("/audit", async req => {
+    const b = erfordere(req, "audit.lesen");
+    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(1000).default(200) }).parse(req.query);
+    const [eintraege, kette] = await Promise.all([
+      db.query(`SELECT a.id, a.zeit, a.aktion, a.objekt, a.details, a.hash, u.name AS benutzer
+                  FROM audit_log a LEFT JOIN benutzer u ON u.id = a.benutzer_id WHERE a.mandant_id = $1 ORDER BY a.id DESC LIMIT $2`, [b.mandant_id, limit]),
+      pruefeKette(db, b.mandant_id)
+    ]);
+    return { kette, eintraege };
+  });
+
+  /* ---------- Benutzerverwaltung ---------- */
+  app.get("/benutzer", async req => {
+    const b = erfordere(req, "benutzer.verwalten");
+    return db.query("SELECT id, email, name, rolle, aktiv, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY name", [b.mandant_id]);
+  });
+
+  app.post("/benutzer", async (req, reply) => {
+    const b = erfordere(req, "benutzer.verwalten");
+    const neu = z.object({ email: z.email().max(200), name: z.string().trim().min(1).max(120), rolle: z.enum(ROLLEN), passwort: z.string().max(200) }).parse(req.body);
+    if (!passwortGenuegt(neu.passwort)) throw new Fehler(400, "Das Passwort braucht mindestens 10 Zeichen");
+    if ((await db.query("SELECT 1 FROM benutzer WHERE lower(email) = lower($1)", [neu.email])).length) throw new Fehler(409, "Diese E-Mail ist bereits vergeben");
+    const u = await db.tx(async t => {
+      const [u] = await t.query<{ id: string }>("INSERT INTO benutzer (mandant_id, email, name, rolle, passwort_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+        [b.mandant_id, neu.email, neu.name, neu.rolle, await hashPasswort(neu.passwort)]);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "benutzer.angelegt", objekt: neu.email, details: { rolle: neu.rolle } });
+      return u!;
+    });
+    return reply.code(201).send({ id: u.id, email: neu.email, name: neu.name, rolle: neu.rolle, aktiv: true });
+  });
+
+  app.patch("/benutzer/:id", async req => {
+    const b = erfordere(req, "benutzer.verwalten");
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const neu = z.object({ rolle: z.enum(ROLLEN).optional(), aktiv: z.boolean().optional() }).parse(req.body);
+    if (id === b.id) throw new Fehler(400, "Die eigene Rolle und das eigene Konto lassen sich nicht ändern");
+    return db.tx(async t => {
+      const [u] = await t.query<{ email: string; rolle: string; aktiv: boolean }>("SELECT email, rolle, aktiv FROM benutzer WHERE id = $1 AND mandant_id = $2", [id, b.mandant_id]);
+      if (!u) throw new Fehler(404, "Benutzer nicht gefunden");
+      const rolle = neu.rolle ?? u.rolle, aktiv = neu.aktiv ?? u.aktiv;
+      await t.query("UPDATE benutzer SET rolle = $1, aktiv = $2 WHERE id = $3", [rolle, aktiv, id]);
+      if (!aktiv) await t.query("DELETE FROM sitzung WHERE benutzer_id = $1", [id]);
+      await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "benutzer.geaendert", objekt: u.email, details: { vorher: { rolle: u.rolle, aktiv: u.aktiv }, nachher: { rolle, aktiv } } });
+      return { id, rolle, aktiv };
+    });
+  });
+}

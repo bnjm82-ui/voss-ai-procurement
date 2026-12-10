@@ -14,7 +14,6 @@
     if (o.k && window.VD.P.some(p => p.k === o.k)) F.k = o.k;
     if (o.s != null) F.step = +o.s;
     if (o.ran) F.ran[F.k] = true;
-    if (o.dec) F.pendDec = true;
     if (o.tab) V.BM.tab = o.tab;
     if (o.fl) VB.st.floor = +o.fl;
     if (o.el) VB.st.view = o.el;
@@ -38,7 +37,6 @@
     $("#lang").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === window.I18N.lang));
     $("#demo").querySelector("span").textContent = F.auto ? t("stopDemo") : t("liveDemo");
     if (v.mount) cleanup = v.mount() || null;
-    if (F.pendDec && cur === "flow") { F.pendDec = false; V.decide("ok"); }
   }
   function go(v, params) {
     const q = params ? "?" + Object.entries(params).map(([a, b]) => a + "=" + encodeURIComponent(b)).join("&") : "";

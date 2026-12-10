@@ -2,7 +2,7 @@
 
 Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-App** aus demselben Code.
 
-## Etappe 1: Fundament (dieser Stand)
+## Etappe 1: Fundament ✓
 - Cockpit 2.0 unverändert ins Repository übernommen (eigener Commit als Ausgangspunkt).
 - Fachlogik aus `engine.js`, `store.js`, `data.js` nach `packages/core` (TypeScript) gezogen.
 - Paritätstest: Für alle 30 BKP-Pakete liefert die neue Logik exakt dieselben Freigabestufen, Preisspiegel, Bewertungen und KPI wie Cockpit 2.0.
@@ -10,12 +10,15 @@ Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-Ap
 - Build mit Vite, three.js als Abhängigkeit statt Kopie, fehlender Service Worker entfernt.
 - CI: Typprüfung, Unit-Tests, Build, Browser-Tests aller Ansichten.
 
-## Etappe 2: Server, Daten, Benutzer
-- API (Node/TypeScript) und Datenbank (PostgreSQL) für Projekte, BKP-Pakete, Bieter, LV, Angebote, Freigaben.
-- Mandantenfähigkeit (eine Firma = ein Mandant), Login, Rollen: Einkauf, Einkaufsleitung, Geschäftsleitung, Lesezugriff.
-- Unveränderliches Freigabeprotokoll (Audit-Trail) für jede Vergabe.
-- Regelwerk (Schwellen A/B, Eskalationsregeln, Gewichtung) je Mandant konfigurierbar.
-- Oberfläche liest und schreibt über die API statt localStorage.
+## Etappe 2: Server, Daten, Benutzer ✓
+- API (Fastify, TypeScript) und PostgreSQL für Projekte, BKP-Pakete, LV, Bieter, Freigaben; für Entwicklung und Tests eingebettetes PostgreSQL (PGlite).
+- Mandantenfähigkeit (eine Firma = ein Mandant), Login mit serverseitigen Sitzungen (HttpOnly-Cookie, scrypt, Login-Bremse, CSRF-Schutz).
+- Rollen Einkauf, Einkaufsleitung, Geschäftsleitung, Administration, Nur lesen; Freigabe nach Stufe A/B/C wird auf dem Server geprüft.
+- Prüfprotokoll mit Hash-Kette, durch die Datenbank gegen Änderung und Löschung gesperrt.
+- Regelwerk je Mandant gespeichert; Importe von Bieterliste und LV über die API.
+- Oberfläche: Anmeldung, Benutzerfeld, Ansicht „Verwaltung“ (Konto, Benutzer, Prüfprotokoll); Offline-Demo bleibt ohne Server nutzbar.
+- Docker-Image und docker-compose mit PostgreSQL.
+- Offen für später: Projekte und BKP-Pakete eines Kunden selbst anlegen oder importieren (Etappe 4), Projektauswahl bei mehreren Projekten, Passwort vergessen per E-Mail, Zwei-Faktor-Anmeldung (Etappe 5).
 
 ## Etappe 3: Echte Agenten
 - Agenten mit Claude-API statt Simulation: LV-Entwurf aus Mengen, Angebotsauswertung aus PDF/Excel, Prüfung auf Spekulationspreise und Lücken, Vergabeempfehlung mit Begründung.
