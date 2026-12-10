@@ -4,6 +4,7 @@ export * from "./compare.js";
 export * from "./portfolio.js";
 export * from "./format.js";
 export * from "./csv.js";
+export * from "./angebote.js";
 import scenario from "./reference/scenario.json" with { type: "json" };
 import type { Szenario } from "./types.js";
 

@@ -12,6 +12,15 @@ Grundlage ist das **Cockpit 2.0**. Ziel ist ein marktreifes Produkt: zuerst als 
 | `apps/api` | Server (Fastify): PostgreSQL, Mandanten, Login, Rollen, Freigaben, Regelwerk, Importe, Prüfprotokoll. Liefert auch die Web-App aus. |
 | `apps/web` | Cockpit-Oberfläche (Vite). Mit Server: Anmeldung und gespeicherte Daten. Ohne Server: Offline-Demo mit dem fiktiven Referenzszenario. |
 
+## KI-Agenten
+
+| Agent | Aufgabe |
+| --- | --- |
+| Angebot lesen | liest Unternehmerangebote (PDF, Text) und überträgt Positionen, Preise, Fristen und Vorbehalte in eine feste Struktur, zugeordnet zum LV |
+| Analyse | prüft den Preisspiegel (Spekulationspreise, Lücken, Budget, Termine), empfiehlt einen Bieter mit Begründung, nennt Risiken, Verhandlungsziele und Rückfragen |
+
+Die Agenten nutzen die Claude-API (Modell `claude-opus-5-5`, strukturierte Ausgabe, automatischer Fallback bei Ablehnung). Ohne Zugang arbeiten sie regelbasiert: CSV-Angebote lassen sich dann trotzdem einlesen, die Analyse folgt festen Regeln. Jeder Lauf wird mit Tokens und Kosten protokolliert; die Geschäftsleitung kann ein Monatsbudget setzen. Entschieden wird immer durch Menschen nach Freigabestufe; weicht die Freigabe von der KI-Empfehlung ab, steht das im Prüfprotokoll.
+
 ## Rollen und Freigaben
 
 | Rolle | Darf |
@@ -50,6 +59,9 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `DEMO_PASSWORT` | legt beim ersten Start einen Demo-Mandanten an (nur wenn die Datenbank leer ist) |
 | `COOKIE_SECURE` | `1` hinter HTTPS (Standard in Produktion) |
 | `TRUST_PROXY` | `1`, wenn ein eigener Reverse-Proxy (TLS) davor steht, damit die Login-Bremse die echte IP sieht |
+| `ANTHROPIC_API_KEY` | schaltet die KI-Agenten über Claude ein (ohne: regelbasiert) |
+| `KI_MODELL` | anderes Claude-Modell, Standard `claude-opus-5-5` |
+| `KI` | `simulation` schaltet die KI trotz Schlüssel ab |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
 
 Einen Kunden-Mandanten anlegen:
@@ -60,4 +72,4 @@ ADMIN_PASSWORT=… DATABASE_URL=postgres://… npm run cli -w @voss/api -- manda
 
 ## Hinweis zu den Daten
 
-Alle Daten im Demo-Mandanten und in der Offline-Demo sind fiktiv. Die Agenten sind in diesem Stand noch simuliert (Etappe 3).
+Alle Daten im Demo-Mandanten und in der Offline-Demo sind fiktiv. Ohne KI-Zugang arbeiten die Agenten regelbasiert; die Erzählung im Live-Ablauf (Schritt Agenten) bleibt eine Vorführung.

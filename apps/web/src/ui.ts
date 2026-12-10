@@ -2,11 +2,13 @@
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function meldung(text: string, art: "ok" | "fehler" = "ok") {
+  let stapel = document.querySelector<HTMLElement>(".toasts");
+  if (!stapel) { stapel = document.createElement("div"); stapel.className = "toasts"; document.body.appendChild(stapel); }
   const el = document.createElement("div");
   el.className = `toast ${art}`;
   el.setAttribute("role", art === "fehler" ? "alert" : "status");
   el.textContent = text;
-  document.body.appendChild(el);
+  stapel.appendChild(el);
   setTimeout(() => el.classList.add("weg"), 4200);
   setTimeout(() => el.remove(), 4800);
 }

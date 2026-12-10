@@ -11,6 +11,8 @@ import { darf, type Recht } from "./auth/rollen.js";
 import type { Db } from "./db/index.js";
 import { apiRouten } from "./routes/api.js";
 import { authRouten } from "./routes/auth.js";
+import { kiRouten } from "./routes/ki.js";
+import { erstelleKi, type KiDienst } from "./ki/dienst.js";
 
 export interface Konfig {
   db: Db;
@@ -21,13 +23,15 @@ export interface Konfig {
   logger?: boolean;
   /** Versuche pro Minute und IP für den Login */
   loginLimit?: number;
+  /** KI-Agenten (Standard: Claude, falls Zugang vorhanden, sonst Simulation) */
+  ki?: KiDienst;
   /** Nur hinter einem eigenen Reverse-Proxy setzen, sonst lässt sich die IP fälschen (Login-Bremse) */
   vertraueProxy?: boolean;
 }
 
 declare module "fastify" {
   interface FastifyRequest { benutzer: Benutzer | null; }
-  interface FastifyInstance { db: Db; konfig: Konfig; }
+  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; }
 }
 
 export class Fehler extends Error {
@@ -45,6 +49,7 @@ export async function baueApp(k: Konfig) {
   const app = Fastify({ logger: k.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: k.vertraueProxy ?? false });
   app.decorate("db", k.db);
   app.decorate("konfig", k);
+  app.decorate("ki", k.ki ?? erstelleKi());
   app.decorateRequest("benutzer", null);
 
   await app.register(helmet, {
@@ -85,6 +90,7 @@ export async function baueApp(k: Konfig) {
 
   await app.register(authRouten, { prefix: "/api" });
   await app.register(apiRouten, { prefix: "/api" });
+  await app.register(kiRouten, { prefix: "/api" });
   app.get("/api/health", async () => ({ ok: true }));
   app.all("/api/*", async (_req, reply) => reply.code(404).send({ fehler: "Nicht gefunden" }));
 

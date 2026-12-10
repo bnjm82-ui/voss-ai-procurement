@@ -3,13 +3,14 @@
  * Ohne Server (z. B. statische Vorführung): Offline-Demo mit dem fiktiven Referenzszenario wie in Cockpit 2.0.
  */
 import * as THREE from "three";
-import { REFERENZSZENARIO, type Szenario } from "@voss/core";
+import { REFERENZSZENARIO, type EingelesenesAngebot, type Szenario } from "@voss/core";
 import { api, ApiFehler, type Ich } from "./api";
 import { createEngine } from "./bridge/engine";
 import { createServerStore } from "./bridge/server-store";
 import { createStore } from "./bridge/store";
 import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
+import type { AngebotServer, AnalyseServer } from "./angebote";
 
 const w = window as unknown as Record<string, unknown>;
 
@@ -53,13 +54,15 @@ export async function starte() {
     return;
   }
   const pid = projekte[0]!.id;
-  const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[] }>("GET", `/api/projekte/${pid}/cockpit`);
+  const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean } }>("GET", `/api/projekte/${pid}/cockpit`);
   const VD: Szenario = { projekt: { ...d.projekt, fiktiv: ich.mandant.demo }, schwellen: { ...REFERENZSZENARIO.schwellen }, P: d.P, LV: d.LV, BIETER: d.BIETER };
-  const store = createServerStore(VD, ich, pid);
+  const angebote: Record<string, EingelesenesAngebot[]> = {};
+  for (const a of d.angebote) (angebote[a.bkp] ??= []).push({ ...a.daten, id: a.id, bieter: a.bieter_name });
+  const store = createServerStore(VD, ich, pid, angebote);
   const VE = createEngine(VD, store);
   Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });
   Object.assign(VE.state.regeln, d.regelwerk.regeln);
   Object.assign(w, { VD, VSTORE: store, VE });
   await ladeAnsichten();
-  verbinde({ ich, projektId: pid, entscheide: d.entscheide });
+  verbinde({ ich, projektId: pid, entscheide: d.entscheide, angebote: d.angebote, analysen: d.analysen, kiAktiv: d.ki.aktiv });
 }

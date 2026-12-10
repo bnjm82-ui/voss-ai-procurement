@@ -2,12 +2,12 @@
  * Datenspeicher im Serverbetrieb: gleiche Schnittstelle wie der lokale Speicher (window.VSTORE),
  * Importe gehen an die API, das Ergebnis ersetzt die geladenen Projektdaten.
  */
-import { parseCsv, type Szenario } from "@voss/core";
+import { parseCsv, type EingelesenesAngebot, type Szenario } from "@voss/core";
 import { api, type Ich } from "../api";
 
 const PREFS = "voss.prefs";
 
-export function createServerStore(VD: Szenario, ich: Ich, projektId: string) {
+export function createServerStore(VD: Szenario, ich: Ich, projektId: string, angebote: Record<string, EingelesenesAngebot[]> = {}) {
   let prefs: Record<string, unknown> = {};
   try { prefs = JSON.parse(localStorage.getItem(PREFS) || "{}"); } catch { prefs = {}; }
   // Im Demo-Mandanten zeigen die Ansichten die Bieter als "Platzhalter", bis eine eigene Liste importiert ist
@@ -29,6 +29,8 @@ export function createServerStore(VD: Szenario, ich: Ich, projektId: string) {
     },
     bieter: () => (eigeneBieter ? VD.BIETER : null),
     lv: (_k: string) => null,
+    angebote: (k: string) => angebote[k],
+    angeboteAlle: angebote,
     info: () => ({ bieter: eigeneBieter ? VD.BIETER.length : 0, lv: eigenesLv ? Object.keys(VD.LV).length : 0 }),
     /** Zurücksetzen gibt es im Serverbetrieb nicht: Importe sind protokolliert */
     reset: undefined,

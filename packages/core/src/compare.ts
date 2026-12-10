@@ -16,11 +16,16 @@ export interface Angebot {
   ep: number[];
   total: number;
   flags: Auffaelligkeit[];
-  /** Index einer nicht angebotenen Position */
+  /** Index einer nicht angebotenen Position (Simulation: höchstens eine) */
   missing?: number;
+  /** Alle nicht angebotenen Positionen (echte Angebote) */
+  fehlend?: number[];
   termin: number; quali: number; nachh: number;
 }
-export interface Preisspiegel { p: Paket; pos: Position[]; bid: Angebot[]; kv: number; }
+export interface Preisspiegel { p: Paket; pos: Position[]; bid: Angebot[]; kv: number; /** simuliert (Referenzszenario) oder aus eingelesenen Angeboten */ quelle?: "simuliert" | "angebote"; }
+
+/** Indizes der nicht angebotenen Positionen eines Angebots */
+export const fehlendePositionen = (b: Pick<Angebot, "missing" | "fehlend">): number[] => b.fehlend ?? (b.missing != null ? [b.missing] : []);
 
 export const LV_PAUSCHAL: LvZeile[] = [["Pauschale Leistung", 1, "psch", 100]];
 
@@ -56,7 +61,7 @@ export function simulierePreisspiegel(p: Paket, lv: LvZeile[], bieter: Bieter[])
     a.flags.push({ j, t: "Position nicht angeboten: Angebot unvollständig" });
   }
   bid.forEach(b => { b.total = b.ep.reduce((a, e, j) => a + (b.missing === j ? 0 : e * pos[j]!.q), 0); });
-  return { p, pos, bid, kv: p.b };
+  return { p, pos, bid, kv: p.b, quelle: "simuliert" };
 }
 
 export interface Gewichtung { preis: number; termin: number; quali: number; nachh: number; }
@@ -67,7 +72,7 @@ export interface Rang { i: number; /** Preisnote 0..5 */ pr: number; /** Gesamtn
 /** Bewertet die Angebote nach Zuschlagskriterien; fehlende Positionen werden mit dem KV-Wert zugeschlagen. */
 export function bewertung(m: Preisspiegel, W: Gewichtung = GEWICHTUNG): Rang[] {
   const ws = W.preis + W.termin + W.quali + W.nachh || 1;
-  const tots = m.bid.map(b => (b.missing != null ? b.total + m.pos[b.missing]!.kv * m.pos[b.missing]!.q : b.total));
+  const tots = m.bid.map(b => fehlendePositionen(b).reduce((t, j) => t + m.pos[j]!.kv * m.pos[j]!.q, b.total));
   const mn = Math.min(...tots);
   return m.bid
     .map((b, i) => { const pr = (5 * mn) / tots[i]!; return { i, pr, s: (pr * W.preis + b.termin * W.termin + b.quali * W.quali + b.nachh * W.nachh) / ws, cmp: tots[i]! }; })

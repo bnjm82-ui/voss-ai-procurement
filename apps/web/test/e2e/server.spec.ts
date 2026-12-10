@@ -91,6 +91,23 @@ test("Geschäftsleitung ändert das Regelwerk; das Prüfprotokoll zeigt alles un
   expect(errs).toEqual([]);
 });
 
+test("Einkauf liest echte Angebote ein und startet die Analyse", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai", "/#/flow?k=282&s=1");
+  await page.goto("/#/flow?k=282&s=1");
+  await expect(page.locator("#kiCard")).toContainText("simulierte Angebote");
+  const csv = (b: string, f: number) => `Bieter;Text;Menge;Einheit;Einheitspreis\n${b};Feinsteinzeug Wandbelag Bad;610;m2;${f}`;
+  for (const [b, f] of [["Keramik Nord AG", 61], ["Platten Süd GmbH", 58]] as const) {
+    await page.locator("#angDatei").setInputFiles({ name: `${b}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv(b, f)) });
+    await expect(page.locator("#kiCard")).toContainText(b);
+  }
+  await expect(page.locator("#kiCard")).toContainText("Preisspiegel aus 2 eingelesenen Angeboten");
+  await expect(page.locator("#bids")).toContainText("Platten Süd GmbH");
+  await page.locator("#kiStart").click();
+  await expect(page.locator(".ki-analyse")).toContainText("Empfehlung:");
+  expect(errs).toEqual([]);
+});
+
 test("Administration legt einen Benutzer an; Abmelden führt zur Anmeldemaske", async ({ page }) => {
   await login(page, "admin@demo.voss.ai", "/#/admin");
   await page.goto("/#/admin");

@@ -20,10 +20,12 @@ Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-Ap
 - Docker-Image und docker-compose mit PostgreSQL.
 - Offen für später: Projekte und BKP-Pakete eines Kunden selbst anlegen oder importieren (Etappe 4), Projektauswahl bei mehreren Projekten, Passwort vergessen per E-Mail, Zwei-Faktor-Anmeldung (Etappe 5).
 
-## Etappe 3: Echte Agenten
-- Agenten mit Claude-API statt Simulation: LV-Entwurf aus Mengen, Angebotsauswertung aus PDF/Excel, Prüfung auf Spekulationspreise und Lücken, Vergabeempfehlung mit Begründung.
-- Mensch bleibt in der Schleife: jede Empfehlung mit Quellenangabe, Freigabe nach Stufe.
-- Kostenkontrolle und Protokoll je Agentenlauf.
+## Etappe 3: Echte Agenten ✓
+- Agent „Angebot lesen“: PDF- und Textangebote über die Claude-API in eine feste Struktur (Positionen, Preise, Fristen, Vorbehalte), zugeordnet zum LV; CSV-Angebote auch ohne KI.
+- Preisspiegel aus echten Angeboten: Zuordnung über Positionsnummer und Text, fehlende Positionen zum KV-Preis zugeschlagen, Spekulations- und Ausreisserpreise ab drei Angeboten.
+- Agent „Analyse“: Empfehlung mit Begründung, Risiken, Verhandlungsziele, Rückfragen; Mensch entscheidet, Abweichungen von der Empfehlung im Prüfprotokoll.
+- Jeder KI-Lauf mit Modell, Tokens, Kosten, Dauer und Status protokolliert; Monatsbudget je Mandant.
+- Ohne KI-Zugang regelbasiert, damit Demo und Tests ohne Schlüssel laufen.
 
 ## Etappe 4: Datenanbindung im Bau
 - Import von Bieterlisten und LV (CSV/Excel, SIA 451), IFC-Modell statt Referenzgebäude.

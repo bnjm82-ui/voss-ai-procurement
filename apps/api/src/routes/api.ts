@@ -1,5 +1,5 @@
 import {
-  bewertung, bieterAusCsv, bieterFuer, freigabestufe, lvAusCsv, parseCsv, REGELN, simulierePreisspiegel, STUFE,
+  bewertung, bieterAusCsv, freigabestufe, lvAusCsv, parseCsv, REGELN, STUFE,
   type RegelId, type Stufe
 } from "@voss/core";
 import type { FastifyInstance } from "fastify";
@@ -11,6 +11,7 @@ import { darfEntscheiden, ROLLEN, wer } from "../auth/rollen.js";
 import { ersetzeBieter, ersetzeLv, ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { ich } from "./auth.js";
+import { ladeAnalysen, ladeAngebote, preisspiegelFuer } from "./ki.js";
 
 const ART_TEXT = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" } as const;
 const ProjektParam = z.object({ pid: z.uuid() });
@@ -43,13 +44,13 @@ export async function apiRouten(app: FastifyInstance) {
     const b = erfordere(req, "daten.lesen");
     const { pid } = ProjektParam.parse(req.params);
     const p = await projektVon(db, b.mandant_id, pid);
-    const [P, LV, BIETER, rw, E] = await Promise.all([ladePakete(db, b.mandant_id, pid), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id), ladeRegelwerk(db, b.mandant_id), entscheide(db, b.mandant_id, pid)]);
+    const [P, LV, BIETER, rw, E, A, AN] = await Promise.all([ladePakete(db, b.mandant_id, pid), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id), ladeRegelwerk(db, b.mandant_id), entscheide(db, b.mandant_id, pid), ladeAngebote(db, b.mandant_id, pid), ladeAnalysen(db, b.mandant_id, pid)]);
     return {
       ich: ich(b),
       projekt: { id: p.id, name: p.name, kurz: p.kurz, ort: p.ort, ...p.daten },
       regelwerk: rw,
       P: P.map(({ id: _id, ...rest }) => rest),
-      LV, BIETER, entscheide: E
+      LV, BIETER, entscheide: E, angebote: A, analysen: AN, ki: { aktiv: app.ki.aktiv }
     };
   });
 
@@ -60,10 +61,9 @@ export async function apiRouten(app: FastifyInstance) {
     await projektVon(db, b.mandant_id, pid);
     const p = await ladePaket(db, b.mandant_id, pid, bkp);
     if (!p) throw new Fehler(404, "Paket nicht gefunden");
-    const [rw, lv, bieter] = await Promise.all([ladeRegelwerk(db, b.mandant_id), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id)]);
-    const m = simulierePreisspiegel(p, lv[bkp] ?? [], bieterFuer(bkp, bieter, bieter));
+    const [rw, m] = await Promise.all([ladeRegelwerk(db, b.mandant_id), preisspiegelFuer(db, b.mandant_id, pid, p)]);
     const f = freigabestufe(p, rw);
-    return { paket: p, freigabe: { stufe: STUFE[f.l], wer: wer(f.l), regeln: f.f }, preisspiegel: { pos: m.pos, angebote: m.bid.map(x => ({ bieter: x.name, total: x.total, ep: x.ep, auffaelligkeiten: x.flags, fehlend: x.missing })) }, rangliste: bewertung(m) };
+    return { paket: p, freigabe: { stufe: STUFE[f.l], wer: wer(f.l), regeln: f.f }, preisspiegel: { quelle: m.quelle, pos: m.pos, angebote: m.bid.map(x => ({ bieter: x.name, total: x.total, ep: x.ep, auffaelligkeiten: x.flags, fehlend: x.missing })) }, rangliste: bewertung(m) };
   });
 
   /* ---------- Freigaben ---------- */
@@ -91,15 +91,15 @@ export async function apiRouten(app: FastifyInstance) {
       if ((await t.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length)
         throw new Fehler(409, "Dieses Paket ist bereits vergeben");
       if (art !== "freigabe" && !begruendung) throw new Fehler(400, "Bitte eine Begründung angeben");
-      const [lv, bieter] = await Promise.all([ladeLv(t, b.mandant_id, pid), ladeBieter(t, b.mandant_id)]);
-      const m = simulierePreisspiegel(p, lv[bkp] ?? [], bieterFuer(bkp, bieter, bieter));
+      const m = await preisspiegelFuer(t, b.mandant_id, pid, p);
       const best = m.bid.length ? m.bid[bewertung(m)[0]!.i]! : null;
+      const [ana] = await t.query<{ bieter: string | null }>("SELECT ergebnis->'empfehlung'->>'bieter' AS bieter FROM ki_lauf WHERE paket_id = $1 AND art = 'analyse' AND status = 'ok' ORDER BY erstellt_am DESC LIMIT 1", [p.id]);
       const [e] = await t.query<{ id: string; erstellt_am: string }>(
         `INSERT INTO entscheid (mandant_id, paket_id, art, stufe, regeln, begruendung, bieter_name, betrag, benutzer_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, erstellt_am`,
         [b.mandant_id, p.id, art, f.l, f.f, begruendung, best?.name ?? null, best?.total ?? null, b.id]);
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: `entscheid.${art}`, objekt: `BKP ${bkp}`,
-        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung } });
+        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null } });
       return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art] };
     });
     return reply.code(201).send(erg);

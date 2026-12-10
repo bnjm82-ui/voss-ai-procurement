@@ -6,10 +6,11 @@
 import {
   AGT, ART, GEWICHTUNG, MAN, MUSTER, REGELN, STUFE, STUFE_TXT, STUFE_WER,
   bestellKW, bewertung, bieterFuer as bieterFuerCore, chf, chfk, freigabestufe, n2, pct,
-  portfolio as portfolioCore, regelwerk, simulierePreisspiegel,
+  portfolio as portfolioCore, preisspiegelAusAngeboten, regelwerk, simulierePreisspiegel,
+  type EingelesenesAngebot,
   type Bieter, type LvZeile, type Paket, type Preisspiegel, type Szenario
 } from "@voss/core";
-export interface DatenQuelle { bieter(): Bieter[] | null; lv(k: string): LvZeile[] | null; }
+export interface DatenQuelle { bieter(): Bieter[] | null; lv(k: string): LvZeile[] | null; /** eingelesene Angebote je BKP (Serverbetrieb) */ angebote?(k: string): EingelesenesAngebot[] | undefined; }
 
 export function createEngine(VD: Szenario, store: DatenQuelle) {
   const state = regelwerk(VD.schwellen);
@@ -25,7 +26,11 @@ export function createEngine(VD: Szenario, store: DatenQuelle) {
     MUSTER, ART, REGELN, state, STUFE, STUFE_TXT, STUFE_WER, MAN, AGT, W: GEWICHTUNG,
     level: (p: Paket) => freigabestufe(p, state),
     bestellKW,
-    vergleich: (k: string) => (cache[k] ??= simulierePreisspiegel(paket(k), lvFuer(k), bieterFuer(k))),
+    vergleich: (k: string) => {
+      if (cache[k]) return cache[k];
+      const A = store.angebote?.(k);
+      return (cache[k] = A?.length ? preisspiegelAusAngeboten(paket(k), lvFuer(k), A, store.bieter() ?? VD.BIETER) : simulierePreisspiegel(paket(k), lvFuer(k), bieterFuer(k)));
+    },
     bewertung: (m: Preisspiegel) => bewertung(m, GEWICHTUNG),
     portfolio: () => portfolioCore(VD.P, state),
     bieterFuer, chf, chfk, n2, pct,

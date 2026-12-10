@@ -13,11 +13,15 @@ const AKTION: Record<string, string> = {
   login: "Anmeldung", "login.fehlgeschlagen": "Anmeldung fehlgeschlagen", "passwort.geaendert": "Passwort geändert",
   "entscheid.freigabe": "Vergabe freigegeben", "entscheid.verhandeln": "Zurück an Verhandlung", "entscheid.ablehnen": "Vergabe abgelehnt",
   "regelwerk.geaendert": "Regelwerk geändert", "bieter.importiert": "Bieterliste importiert", "lv.importiert": "LV importiert",
+  "angebot.eingelesen": "Angebot eingelesen", "angebot.entfernt": "Angebot entfernt", "ki.analyse": "KI-Analyse", "ki.budget": "KI-Budget geändert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen"
 };
 
 function detailText(a: AuditZeile): string {
   const d = a.details ?? {};
+  if (a.aktion === "ki.analyse") return `Empfehlung ${d.empfehlung} · ${d.ki}${d.kosten_usd ? ` · USD ${d.kosten_usd}` : ""}`;
+  if (a.aktion.startsWith("angebot.")) return `${d.bieter}${d.positionen != null ? ` · ${d.positionen} Positionen · ${d.ki}` : ""}`;
+  if (a.aktion.startsWith("entscheid.") && d.ki_empfehlung && d.ki_empfehlung !== d.bieter) return `Stufe ${d.stufe} · ${d.bieter} · abweichend von KI-Empfehlung ${d.ki_empfehlung}`;
   if (a.aktion.startsWith("entscheid.")) return `Stufe ${d.stufe}${d.bieter ? ` · ${d.bieter}` : ""}${typeof d.betrag === "number" ? ` · CHF ${Math.round(d.betrag).toLocaleString("de-CH")}` : ""}${d.begruendung ? ` · „${d.begruendung}“` : ""}`;
   if (a.aktion === "regelwerk.geaendert") { const v = d.vorher as any, n = d.nachher as any; return `A ${v?.A} → ${n?.A}, B ${v?.B} → ${n?.B}`; }
   if (a.aktion === "benutzer.angelegt") return `Rolle ${rolleText(String(d.rolle))}`;
@@ -26,7 +30,7 @@ function detailText(a: AuditZeile): string {
   return "";
 }
 
-export function adminView(ich: Ich) {
+export function adminView(ich: Ich, kiAktiv = false) {
   return () => ({
     title: "Verwaltung",
     crumb: `${ich.mandant.name}`,
@@ -47,7 +51,10 @@ export function adminView(ich: Ich) {
         <form id="uform" class="form inline"><input name="name" placeholder="Name" required maxlength="120"><input name="email" type="email" placeholder="E-Mail" required>
           <select name="rolle" class="sel">${ROLLEN.map(r => `<option value="${r[0]}">${r[1]}</option>`).join("")}</select>
           <input name="passwort" type="password" placeholder="Startpasswort (mind. 10 Zeichen)" minlength="10" autocomplete="new-password" required><button class="btn pri sm">Benutzer anlegen</button></form></div>` : ""}
-      ${ich.rechte.audit ? `<div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><span id="kette" class="tag">prüft …</span></div>
+      ${ich.rechte.audit ? `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>KI-Agenten</h3><p class="sub" id="kistatus">${kiAktiv ? "Claude ist angebunden." : "Kein KI-Zugang eingerichtet: Agenten arbeiten regelbasiert. Für Claude den Schlüssel ANTHROPIC_API_KEY auf dem Server setzen."}</p></div>
+        ${ich.rechte.regelwerk ? `<form id="budgetform" class="form inline" style="margin:0"><input name="budget" type="number" min="0" step="1" placeholder="Monatsbudget USD (leer = unbegrenzt)"><button class="btn sm">Budget speichern</button></form>` : ""}</div>
+        <div class="tbl" style="max-height:320px"><table><thead><tr><th>Zeit</th><th>Person</th><th>BKP</th><th>Aufgabe</th><th>Modell</th><th>Status</th><th class="r">Tokens</th><th class="r">USD</th></tr></thead><tbody id="klist"><tr><td colspan="8" class="muted">Lädt …</td></tr></tbody></table></div></div>
+      <div class="card"><div class="hd"><div><h3>Prüfprotokoll</h3><p class="sub">Jeder Eintrag ist mit dem vorherigen verkettet. Nachträgliche Änderungen werden erkannt.</p></div><span id="kette" class="tag">prüft …</span></div>
         <div class="tbl" style="max-height:560px"><table><thead><tr><th>Zeit</th><th>Person</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead><tbody id="alist"><tr><td colspan="5" class="muted">Lädt …</td></tr></tbody></table></div></div>` : ""}`,
     mount() {
       const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
@@ -83,6 +90,22 @@ export function adminView(ich: Ich) {
         k.textContent = d.kette.ok ? `✓ Kette intakt · ${d.kette.eintraege} Einträge` : `✕ Manipulation ab Eintrag ${d.kette.bruchBei}`;
         tb.innerHTML = d.eintraege.map(a => `<tr title="Hash ${esc(a.hash.slice(0, 16))}…"><td class="nw">${esc(zeit(a.zeit))}</td><td>${esc(a.benutzer ?? "System")}</td><td>${esc(AKTION[a.aktion] ?? a.aktion)}</td><td>${esc(a.objekt)}</td><td class="muted">${esc(detailText(a))}</td></tr>`).join("");
       };
+      const ladeKi = async () => {
+        if (!ich.rechte.audit) return;
+        const [st, L] = await Promise.all([api<{ aktiv: boolean; monat: { kosten_usd: number; laeufe: number; budget_usd: number | null } }>("GET", "/api/ki/status"), api<any[]>("GET", "/api/ki/laeufe")]);
+        const ks = $("#kistatus"); if (ks) ks.textContent = `${st.aktiv ? "Claude ist angebunden." : "Kein KI-Zugang: regelbasierte Agenten."} Diesen Monat ${st.monat.laeufe} Läufe, USD ${st.monat.kosten_usd.toFixed(2)}${st.monat.budget_usd != null ? ` von USD ${st.monat.budget_usd}` : ", kein Budget gesetzt"}.`;
+        const bf = $<HTMLFormElement>("#budgetform"); if (bf && st.monat.budget_usd != null) (bf.elements.namedItem("budget") as HTMLInputElement).value = String(st.monat.budget_usd);
+        const tb = $("#klist"); if (!tb) return;
+        tb.innerHTML = L.map(k => `<tr><td class="nw">${esc(zeit(k.erstellt_am))}</td><td>${esc(k.benutzer ?? "")}</td><td>${esc(k.bkp ?? "")}</td><td>${k.art === "analyse" ? "Analyse" : "Angebot lesen"}</td><td class="muted">${esc(k.simuliert ? "regelbasiert" : k.modell)}</td>
+          <td>${k.status === "ok" ? '<span class="tag okk">ok</span>' : `<span class="tag bad" title="${esc(k.fehler ?? "")}">${esc(k.status)}</span>`}</td><td class="r">${(k.tokens_ein + k.tokens_aus).toLocaleString("de-CH")}</td><td class="r">${Number(k.kosten_usd).toFixed(3)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">Noch keine Läufe</td></tr>';
+      };
+      $("#budgetform")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        const v = ((e.target as HTMLFormElement).elements.namedItem("budget") as HTMLInputElement).value;
+        try { await api("PUT", "/api/ki/budget", { budget_usd: v === "" ? null : Number(v) }); meldung("KI-Budget gespeichert"); ladeKi(); ladeAudit(); }
+        catch (x) { meldung((x as Error).message, "fehler"); }
+      });
+      ladeKi().catch(x => meldung(x.message, "fehler"));
       if (ich.rechte.benutzer) ladeBenutzer().catch(x => meldung(x.message, "fehler"));
       ladeAudit().catch(x => meldung(x.message, "fehler"));
     }

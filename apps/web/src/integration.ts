@@ -3,6 +3,7 @@
  * Rechte der Rolle in der Oberfläche umsetzen, Benutzerfeld mit Abmelden, Ansicht "Verwaltung".
  */
 import { adminView } from "./admin";
+import { angeboteKarte, type AngebotServer, type AnalyseServer } from "./angebote";
 import { api, type Ich } from "./api";
 import { esc, frage, meldung } from "./ui";
 
@@ -12,7 +13,7 @@ const ROLLE: Record<string, string> = { admin: "Administration", geschaeftsleitu
 const ART: Record<EntscheidServer["art"], string> = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" };
 const KIND = { ok: "freigabe", neg: "verhandeln", rej: "ablehnen" } as const;
 
-export function verbinde({ ich, projektId, entscheide }: { ich: Ich; projektId: string; entscheide: EntscheidServer[] }) {
+export function verbinde({ ich, projektId, entscheide, angebote, analysen, kiAktiv }: { ich: Ich; projektId: string; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; kiAktiv: boolean }) {
   const g = window as any, V = g.VVIEWS, F = V.F, VE = g.VE, VAPP = g.VAPP;
   const $ = (s: string) => document.querySelector<HTMLElement>(s);
   let liste = [...entscheide];
@@ -89,8 +90,10 @@ export function verbinde({ ich, projektId, entscheide }: { ich: Ich; projektId: 
       view.querySelectorAll<HTMLElement>(".drop").forEach(d => { d.innerHTML = "Ihre Rolle darf keine Daten importieren."; d.classList.add("aus"); });
     }
   };
-  new MutationObserver(rechte).observe(view, { childList: true });
-  rechte();
+  const karte = angeboteKarte({ ich, projektId, kiAktiv, angebote, analysen, vergeben: bkp => liste.some(e => e.bkp === bkp && e.art === "freigabe") });
+  const nachRender = () => { rechte(); karte.einbauen(); };
+  new MutationObserver(nachRender).observe(view, { childList: true });
+  nachRender();
 
   /* ---------- Benutzerfeld, Kennzeichnung, Verwaltung ---------- */
   const box = document.createElement("div");
@@ -102,6 +105,6 @@ export function verbinde({ ich, projektId, entscheide }: { ich: Ich; projektId: 
     $(".pill.fk")?.remove();
     const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
   }
-  V.admin = adminView(ich);
+  V.admin = adminView(ich, kiAktiv);
   VAPP.render();
 }
