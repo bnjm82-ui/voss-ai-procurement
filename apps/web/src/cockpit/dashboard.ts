@@ -186,7 +186,7 @@ export function uebersicht() {
   const FK = karte("Wartet auf Freigabe", `${x.offen.length} Pakete · ${fmt.chfk(x.offenVol)}`, freigabeListe(x.offen));
   const TK = karte("Nächste Bestellfristen", `heute: KW ${HEUTE} / 2027 (Demo)`, fristenListe(x.fristen));
   const AB = abweichungChart(x.L, "Abweichung je Paket", "Die zehn grössten Abweichungen zwischen Angebot und Budget");
-  const VG = abweichungChart(x.L, "Vergabeerfolg je Paket", "Budget minus Bestangebot, die zehn grössten Beträge");
+  const VG = abweichungChart(x.L, "Vergabeerfolg je Paket", "Bestangebot gegenüber Budget, die zehn grössten Abweichungen");
   const reihen: Record<Rolle, string[]> = {
     investor: [`<div class="xgrid x21">${abflussChart()}${RK}</div>`, `<div class="xgrid x11 mt">${governance(x)}${AB}</div>`],
     bauherr: [`<div class="xgrid x21">${AB}${FK}</div>`, `<div class="xgrid x21 mt">${abflussChart()}${RK}</div>`, `<div class="xgrid x21 mt">${bimMini(x.L)}${governance(x)}</div>`],
