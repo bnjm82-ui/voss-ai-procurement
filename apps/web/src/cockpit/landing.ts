@@ -4,6 +4,7 @@
  * Keine Kundenlogos oder Referenzen: das Referenzprojekt ist fiktiv und so gekennzeichnet.
  */
 import { ch, ico } from "./icons";
+import { MARKE_HTML } from "../marke";
 import { VD, VE, esc, fmt, lage } from "./kennzahlen";
 
 const w = window as any;
@@ -43,7 +44,7 @@ function tour() {
 export function landingHTML() {
   const x = lage(), pf = x.pf;
   return `<div class="lp">
-  <nav id="lpnav"><div class="wrap"><div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l8 14 8-14"/><circle cx="12" cy="19" r="1.6"/></svg></div><div><b>VOSS AI</b><small>Procurement</small></div></div>
+  <nav id="lpnav"><div class="wrap">${MARKE_HTML}
     <span class="sp"></span><a class="l" href="#lp-tour">Produkt</a><a class="l" href="#lp-fuer">Für wen</a><a class="l" href="#lp-vertrauen">Vertrauen</a>
     <button class="btn sm" id="lptheme" title="Hell/Dunkel">${ico("eye")}</button><a class="btn pri" href="#/home">Cockpit öffnen ${ico("arrow")}</a></div></nav>
   <header class="hero2"><div class="wrap">

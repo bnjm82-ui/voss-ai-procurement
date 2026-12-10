@@ -3,6 +3,7 @@
  * Läuft nur in der mitgelieferten Oberfläche der Desktop-App; im Browser ohne Wirkung.
  */
 import { esc } from "./ui";
+import { MARKE_HTML } from "./marke";
 
 const ZIEL = "voss.desktop.ziel";
 /** Nur die mitgelieferte Oberfläche (tauri://localhost bzw. http://tauri.localhost unter Windows), nicht die geladene Server-Seite */
@@ -30,7 +31,7 @@ export function desktopStart(): boolean {
   const box = document.createElement("div");
   box.className = "login";
   box.innerHTML = `<form class="card" id="desktopform" novalidate>
-    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l8 14 8-14"/><circle cx="12" cy="19" r="1.2" fill="#fff"/></svg></div><div><b>VOSS AI</b><small>Procurement</small></div></div>
+    ${MARKE_HTML}
     <h1>Verbinden</h1>
     <p class="sub">Adresse des Voss-Servers Ihres Unternehmens. Die Anmeldung folgt danach.</p>
     <label>Server<input name="server" inputmode="url" autocomplete="url" placeholder="voss.firma.ch" value="${esc(ziel && ziel !== "offline" ? ziel : "")}" autofocus></label>
