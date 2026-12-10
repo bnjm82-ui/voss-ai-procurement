@@ -1,0 +1,53 @@
+name: Desktop-App
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["apps/desktop/**", "apps/web/**", ".github/workflows/desktop.yml"]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+            bundle: apps/desktop/src-tauri/target/release/bundle
+          - os: macos-latest
+            args: "--target universal-apple-darwin"
+            bundle: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          - os: ubuntu-22.04
+            args: "--bundles deb,appimage,rpm"
+            bundle: apps/desktop/src-tauri/target/release/bundle
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Linux-Bibliotheken
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      # Signatur folgt, sobald Zertifikate vorhanden sind (siehe docs/DESKTOP.md)
+      - run: npx tauri build ${{ matrix.args }}
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voss-desktop-${{ runner.os }}
+          path: |
+            ${{ matrix.bundle }}/**/*.msi
+            ${{ matrix.bundle }}/**/*-setup.exe
+            ${{ matrix.bundle }}/**/*.dmg
+            ${{ matrix.bundle }}/**/*.deb
+            ${{ matrix.bundle }}/**/*.rpm
+            ${{ matrix.bundle }}/**/*.AppImage
+          if-no-files-found: error

@@ -25,7 +25,7 @@
     if (o.shot) document.body.classList.add("shot");
   }
   function nav() {
-    $("#nav").innerHTML = V.NAV.map(n => n[0] === "sep" ? '<div class="sep"></div>' : `<a href="#/${n[0]}" class="${cur === n[0] ? "on" : ""}">${V.ico(n[0])}<span>${t(n[1])}</span></a>`).join("");
+    $("#nav").innerHTML = V.NAV.filter(n => n[0] !== "admin" || V.admin).map(n => n[0] === "sep" ? '<div class="sep"></div>' : `<a href="#/${n[0]}" class="${cur === n[0] ? "on" : ""}">${V.ico(n[0])}<span>${t(n[1])}</span></a>`).join("");
   }
   function render() {
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }

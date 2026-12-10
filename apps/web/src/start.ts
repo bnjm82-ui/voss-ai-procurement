@@ -8,6 +8,7 @@ import { api, ApiFehler, type Ich } from "./api";
 import { createEngine } from "./bridge/engine";
 import { createServerStore } from "./bridge/server-store";
 import { createStore } from "./bridge/store";
+import { desktopStart, istDesktop } from "./desktop";
 import { pflichtSchritte } from "./konto";
 import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
@@ -31,7 +32,9 @@ async function serverErreichbar(): Promise<boolean> {
 
 export async function starte() {
   w.THREE = THREE;
-  if (!(await serverErreichbar())) {
+  // Desktop-App: Startseite mit Serverwahl; mit Server lädt das Fenster die gehostete App direkt
+  if (istDesktop() && !desktopStart()) return;
+  if (istDesktop() || !(await serverErreichbar())) {
     const VD = structuredClone(REFERENZSZENARIO), store = createStore();
     Object.assign(w, { VD, VSTORE: store, VE: createEngine(VD, store) });
     document.body.classList.add("offline");

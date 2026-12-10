@@ -71,3 +71,4 @@ a.btn{text-decoration:none}
 .tfa .qr svg{width:100%;height:100%;display:block}
 .tfa code,.startpw{font-size:15px;letter-spacing:.06em;user-select:all;word-break:break-all}
 .startpw{display:inline-block;padding:8px 12px;border-radius:8px;background:rgba(255,255,255,.08)}
+.login label[hidden]{display:none}
