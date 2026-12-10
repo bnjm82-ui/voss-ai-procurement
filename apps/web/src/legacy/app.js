@@ -8,7 +8,7 @@
   function parse() {
     const h = location.hash.replace(/^#\/?/, ""), [v, q] = h.split("?"), o = {};
     (q || "").split("&").filter(Boolean).forEach(x => { const [a, b] = x.split("="); o[a] = decodeURIComponent(b || ""); });
-    return { v: v || "home", o };
+    return { v: v || window.VSTART || "home", o };
   }
   function applyParams(o) {
     if (o.k && window.VD.P.some(p => p.k === o.k)) F.k = o.k;
@@ -106,7 +106,7 @@
     if (cur === "flow" && e.key === "ArrowLeft" && F.step > 0) { F.step--; render(); } });
 
   // Start
-  document.documentElement.dataset.theme = window.VSTORE.get("theme", "dark");
+  document.documentElement.dataset.theme = window.VSTORE.get("theme", "light");
   window.I18N.set(window.I18N.lang);
   const r = parse(); cur = r.v; applyParams(r.o);
   window.VAPP = { render, go };

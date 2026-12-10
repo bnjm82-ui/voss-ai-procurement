@@ -19,6 +19,7 @@
     data: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'
   };
   const NAV = [["home", "nav_home"], ["flow", "nav_flow"], ["port", "nav_port"], ["bieter", "nav_bieter"], ["bim", "nav_bim"], ["kpi", "nav_kpi"], ["sep"], ["data", "nav_data"], ["admin", "nav_admin"]];
+  const VI = k => (window.VICO ? window.VICO(k) : "");
   const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 
   /* ---------- Bausteine ---------- */
@@ -45,16 +46,16 @@
   function feedItem() {
     const p = P()[Math.floor(Math.random() * P().length)], l = VE.level(p).l, B = VE.bieterFuer(p.k);
     const T = [
-      ["📐", "BIM-Agent", `Mengen für BKP ${p.k} aus ${p.src} extrahiert: ${p.q}`],
-      ["📝", "LV-Agent", `Leistungsverzeichnis BKP ${p.k} „${p.n}“ erstellt (${(VD.LV[p.k] || []).length} Positionen)`],
-      ["🔎", "Sourcing-Agent", `${B.length} Bieter für BKP ${p.k} angefragt, ${B.filter(b => b.praeq).length} präqualifiziert`],
-      ["⚖️", "Analyse-Agent", `Angebote BKP ${p.k} verglichen: Bestbieter ${VE.pct((p.o / p.b - 1) * 100)} zum Budget`],
-      ["🛡️", "Compliance-Agent", l ? `BKP ${p.k} braucht Freigabe Stufe ${VE.STUFE[l]} (${VE.level(p).f.map(f => VE.REGELN.find(r => r.id === f).kurz).join(", ") || "Wertgrenze"})` : `BKP ${p.k} innerhalb der Autonomiegrenze, Vergabe protokolliert`],
-      ["📦", "Logistik-Agent", `Bestellfenster BKP ${p.k}: spätestens KW ${VE.bestellKW(p)} bestellen (Lieferzeit ${p.lz} Wo.)`]
+      ["bim", "BIM-Agent", `Mengen für BKP ${p.k} aus ${p.src} extrahiert: ${p.q}`],
+      ["lv", "LV-Agent", `Leistungsverzeichnis BKP ${p.k} „${p.n}“ erstellt (${(VD.LV[p.k] || []).length} Positionen)`],
+      ["src", "Sourcing-Agent", `${B.length} Bieter für BKP ${p.k} angefragt, ${B.filter(b => b.praeq).length} präqualifiziert`],
+      ["ana", "Analyse-Agent", `Angebote BKP ${p.k} verglichen: Bestbieter ${VE.pct((p.o / p.b - 1) * 100)} zum Budget`],
+      ["com", "Compliance-Agent", l ? `BKP ${p.k} braucht Freigabe Stufe ${VE.STUFE[l]} (${VE.level(p).f.map(f => VE.REGELN.find(r => r.id === f).kurz).join(", ") || "Wertgrenze"})` : `BKP ${p.k} innerhalb der Autonomiegrenze, Vergabe protokolliert`],
+      ["log", "Logistik-Agent", `Bestellfenster BKP ${p.k}: spätestens KW ${VE.bestellKW(p)} bestellen (Lieferzeit ${p.lz} Wo.)`]
     ][Math.floor(Math.random() * 6)];
     FEED.unshift({ ic: T[0], a: T[1], m: T[2], ts: new Date() }); FEED.length = Math.min(FEED.length, 12);
   }
-  const feedHTML = () => FEED.map(f => `<div class="it"><div class="dot">${f.ic}</div><div><b>${f.a}</b> · <span class="muted">${f.ts.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span><small>${esc(f.m)}</small></div></div>`).join("");
+  const feedHTML = () => FEED.map(f => `<div class="it"><div class="dot">${VI(f.ic)}</div><div><b>${f.a}</b> · <span class="muted">${f.ts.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span><small>${esc(f.m)}</small></div></div>`).join("");
 
   function vHome() {
     const pf = VE.portfolio();
@@ -92,12 +93,12 @@
   /* ---------- Geführter Ablauf ---------- */
   const F = window.VFLOW = { step: 0, k: "281", ran: {}, dec: {}, timer: null };
   const AG = [
-    { id: "bim", ic: "📐", n: "BIM-Agent", d: "liest Mengen aus dem IFC-Modell" },
-    { id: "lv", ic: "📝", n: "LV-Agent", d: "schreibt das Leistungsverzeichnis" },
-    { id: "src", ic: "🔎", n: "Sourcing-Agent", d: "wählt und fragt Bieter an" },
-    { id: "ana", ic: "⚖️", n: "Analyse-Agent", d: "vergleicht und prüft Angebote" },
-    { id: "neg", ic: "🤝", n: "Verhandlungs-Agent", d: "verhandelt Termine und Preise" },
-    { id: "com", ic: "🛡️", n: "Compliance-Agent", d: "prüft Regeln und Freigabestufe" }
+    { id: "bim", ic: "bim", n: "BIM-Agent", d: "liest Mengen aus dem IFC-Modell" },
+    { id: "lv", ic: "lv", n: "LV-Agent", d: "schreibt das Leistungsverzeichnis" },
+    { id: "src", ic: "src", n: "Sourcing-Agent", d: "wählt und fragt Bieter an" },
+    { id: "ana", ic: "ana", n: "Analyse-Agent", d: "vergleicht und prüft Angebote" },
+    { id: "neg", ic: "neg", n: "Verhandlungs-Agent", d: "verhandelt Termine und Preise" },
+    { id: "com", ic: "com", n: "Compliance-Agent", d: "prüft Regeln und Freigabestufe" }
   ];
   function agentLines(p, m, R) {
     const B = m.bid, w = B[R[0].i], fl = B.flatMap(b => b.flags.map(f => b.name + ": " + f.t));
@@ -137,7 +138,7 @@
     } else if (F.step === 1) {
       const done = F.ran[F.k];
       body = explain("Schritt 2 · Die Agenten arbeiten.", "Sechs spezialisierte Agenten übernehmen die Routinearbeit: Leistungsverzeichnis, Bieterwahl, Preisspiegel, Plausibilitätsprüfung und Regelprüfung. Alles wird protokolliert und ist nachvollziehbar.") +
-        `<div class="grid g21" style="margin-bottom:18px;align-items:start"><div class="agents">${AG.map(a => `<div class="agent ${done ? "ok" : ""}" id="ag-${a.id}"><div class="t"><div class="av">${a.ic}</div><div><b>${a.n}</b><small>${a.d}</small></div><span class="st">${done ? "fertig" : "wartet"}</span></div><div class="pg"><i style="width:${done ? 100 : 0}%"></i></div><div class="out">${done ? esc(agentLines(p, m, R)[a.id].slice(-1)[0]) : ""}</div></div>`).join("")}</div>
+        `<div class="grid g21" style="margin-bottom:18px;align-items:start"><div class="agents">${AG.map(a => `<div class="agent ${done ? "ok" : ""}" id="ag-${a.id}"><div class="t"><div class="av">${VI(a.ic)}</div><div><b>${a.n}</b><small>${a.d}</small></div><span class="st">${done ? "fertig" : "wartet"}</span></div><div class="pg"><i style="width:${done ? 100 : 0}%"></i></div><div class="out">${done ? esc(agentLines(p, m, R)[a.id].slice(-1)[0]) : ""}</div></div>`).join("")}</div>
          <div class="card"><h3>Zeit für diese Vergabe</h3><p class="sub">Agent (Simulation, beschleunigt) gegenüber manuellem Prozess</p>
           <div class="cmp"><div class="box ai"><small class="muted">mit Agenten</small><div class="num" id="tAI">${done ? VE.AGT[lv.l].toString().replace(".", ",") : "0"}</div><small>Arbeitstage</small></div><div class="box"><small class="muted">manuell</small><div class="num">${VE.MAN[lv.l]}</div><small>Arbeitstage</small></div></div>
           <div class="log" id="log" style="margin-top:14px">${done ? F.log || Object.entries(agentLines(p, m, R)).flatMap(([id, ls]) => ls.map(l => `<div><span class="ts">[${AG.find(a => a.id === id).n}]</span> <span class="${l.startsWith("⚠") || l.startsWith("Regel") ? "w" : ""}">${esc(l)}</span></div>`)).join("") : '<span class="ts">bereit …</span>'}</div>
@@ -150,6 +151,13 @@
         `<div class="decision"><div class="reco"><span class="tag okk">Empfehlung des Agenten</span><div class="big">${esc(w.name)}</div><div class="muted">${esc(w.b.ort)} · Bewertung ${w.b.rating.toFixed(1).replace(".", ",")} / 5 · ${w.b.praeq ? "präqualifiziert" : "nicht präqualifiziert"}</div>
           <div class="grid g3" style="margin:18px 0">${kpiCard("Vergabesumme", VE.chf(w.total), `<b class="${sav >= 0 ? "up" : "dn"}">${VE.pct(-sav / m.kv * 100)}</b> zum Budget`)}${kpiCard("Punkte", R[0].s.toFixed(2).replace(".", ","), "von 5,00 · Rang 1 von " + m.bid.length)}${kpiCard("Bestellen bis", "KW " + VE.bestellKW(p), "Lieferzeit " + p.lz + " Wochen")}</div>
           <b>Begründung</b><p class="muted" style="margin:6px 0 16px">Bestes Verhältnis aus Preis, Termin und Qualität. ${m.bid.some(b => b.flags.length) ? "Auffällige Angebote wurden markiert und nicht bevorzugt. " : ""}Mengen stimmen mit dem Gebäudemodell überein.</p>
+          ${(() => { const r2 = R[1], gap = r2 ? R[0].s - r2.s : 1, wf = w.flags.length, conf = Math.max(35, Math.min(96, Math.round(62 + gap * 70 - wf * 15))), stufe = conf >= 80 ? "hoch" : conf >= 60 ? "mittel" : "tief";
+            return `<div class="quellen"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b>Quellen dieser Empfehlung</b><span class="conf" data-tip="Abstand zum zweitplatzierten Angebot und Auffälligkeiten beim Bestbieter">Sicherheit ${stufe}<span class="m"><i style="width:${conf}%"></i></span>${conf} %</span></div><ol>
+              <li>Preisspiegel BKP ${p.k}: ${m.bid.length} Angebote × ${m.pos.length} LV-Positionen, Kostenvoranschlag ${VE.chf(m.kv)}</li>
+              <li>Bewertung nach Preis 60 · Termin 20 · Qualität 15 · Nachhaltigkeit 5: ${R[0].s.toFixed(2).replace(".", ",")} Punkte${r2 ? `, Abstand zu Rang 2 (${esc(m.bid[r2.i].name)}) ${gap.toFixed(2).replace(".", ",")}` : ""}</li>
+              <li>Bieterliste: ${esc(w.name)}, Bewertung ${w.b.rating.toFixed(1).replace(".", ",")} / 5, ${w.b.praeq ? "präqualifiziert" : "nicht präqualifiziert"}${wf ? `, ${wf} Auffälligkeit(en) im Angebot` : ", keine Auffälligkeiten"}</li>
+              <li>Mengen aus dem Gebäudemodell: ${esc(p.src)} (${esc(p.q)})</li>
+              <li>Regelwerk: Stufe ${VE.STUFE[lv.l]} (${lv.f.length ? lv.f.map(f => VE.REGELN.find(r => r.id === f).kurz).join(", ") : "Wertgrenze"})</li></ol></div>`; })()}
           ${d ? `<div class="stamp">✓ ${d.txt}</div><ul class="audit">${d.log.map(x => `<li>${x}</li>`).join("")}</ul><div style="margin-top:14px;text-align:right"><button class="btn pri" data-step="3">Wirkung ansehen →</button></div>`
             : `<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ok" id="approve">✓ ${lv.l ? "Freigeben" : "Autonome Vergabe bestätigen"}</button><button class="btn" id="nego">↺ Nachverhandeln</button><button class="btn bad" id="reject">✕ Ablehnen</button></div>`}</div>
          <div class="card"><h3>Regelprüfung</h3><p class="sub">Warum diese Freigabestufe?</p>
@@ -164,7 +172,7 @@
          <div class="grid g2"><div class="card"><h3>Manuell gegenüber Agent</h3><p class="sub">Arbeitstage je Vergabe (Annahmen Kapitel 3.4)</p><div class="bars">${rows.map(r => `<div class="brow"><span>${r[0]}<br><small class="muted">manuell</small></span><div class="btrack"><i style="width:${r[1] / 30 * 100}%;background:var(--ink3)"></i></div><b class="r">${String(r[1]).replace(".", ",")} T.</b></div><div class="brow"><span><small class="muted">mit Agenten</small></span><div class="btrack"><i style="width:${r[2] / 30 * 100}%;background:var(--grad)"></i></div><b class="r">${String(r[2]).replace(".", ",")} T.</b></div>`).join("")}</div>
           <div class="legend"><span><i style="background:var(--ink3)"></i>manuell</span><span><i style="background:var(--acc)"></i>mit Agenten</span></div></div>
           <div class="card"><h3>Lerneffekt für die nächste Vergabe</h3><p class="sub">Was das System behält</p><div class="feed">
-           ${[["⭐", "Lieferantenbewertung", `${esc(w.name)}: Termin- und Qualitätsbewertung nach Abnahme aktualisieren`], ["📈", "Kennwerte", `Einheitspreise BKP ${p.k} in die Kostendatenbank übernommen`], ["🛡️", "Regeln", lv.l ? (lv.f.length ? "Ausgelöste Regeln dokumentiert, Schwellen bleiben unverändert" : "Freigabe nach Wertgrenze dokumentiert") : "Autonome Vergabe ohne Beanstandung, Vertrauen steigt"], ["🧭", "Nächstes Paket", "Bestellfenster überwacht, Erinnerung 2 Wochen vor Frist"]].map(x => `<div class="it"><div class="dot">${x[0]}</div><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join("")}</div>
+           ${[["star", "Lieferantenbewertung", `${esc(w.name)}: Termin- und Qualitätsbewertung nach Abnahme aktualisieren`], ["trend", "Kennwerte", `Einheitspreise BKP ${p.k} in die Kostendatenbank übernommen`], ["com", "Regeln", lv.l ? (lv.f.length ? "Ausgelöste Regeln dokumentiert, Schwellen bleiben unverändert" : "Freigabe nach Wertgrenze dokumentiert") : "Autonome Vergabe ohne Beanstandung, Vertrauen steigt"], ["compass", "Nächstes Paket", "Bestellfenster überwacht, Erinnerung 2 Wochen vor Frist"]].map(x => `<div class="it"><div class="dot">${VI(x[0])}</div><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join("")}</div>
            <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="nextpk">Nächstes Paket</button><button class="btn pri" data-go="kpi">Portfolio-KPI →</button></div></div></div>`;
     }
     const html = `<div class="stepper">${steps.map((s, i) => `<div class="step ${i === F.step ? "on" : ""} ${i < F.step ? "done" : ""}" data-step="${i}"><div class="n">${i < F.step ? "✓" : i + 1}</div><div><b>${t(s[0])}</b><small>${t(s[1])}</small></div><i class="bar"></i></div>`).join("")}</div>${body}`;
@@ -294,7 +302,7 @@
        <div class="card"><h3>Verteilung der Freigaben</h3><p class="sub">Anzahl Pakete je Stufe</p><div style="height:26px;border-radius:8px;overflow:hidden;background:var(--s3);display:flex">${stb}</div>
         <div class="legend">${pf.st.map((s, i) => `<span><i style="background:${SC[i]}"></i>Stufe ${VE.STUFE[i]} · ${s.n} Pakete · ${VE.chfk(s.v)}</span>`).join("")}</div>
         <h3 style="margin-top:22px">Arbeitstage je Stufe</h3><p class="sub">manuell gegenüber mit Agenten (Annahmen Kapitel 3.4)</p><div class="bars">${[0, 1, 2].map(i => `<div class="brow"><span>Stufe ${VE.STUFE[i]} · manuell</span><div class="btrack"><i style="width:${VE.MAN[i] / 30 * 100}%;background:var(--ink3)"></i></div><b class="r">${VE.MAN[i]} T.</b></div><div class="brow"><span>Stufe ${VE.STUFE[i]} · Agent</span><div class="btrack"><i style="width:${VE.AGT[i] / 30 * 100}%;background:${SC[i]}"></i></div><b class="r">${String(VE.AGT[i]).replace(".", ",")} T.</b></div>`).join("")}</div>
-        <h3 style="margin-top:22px">Akzeptanz durch Gestaltung</h3><div class="feed">${[["👁️", "Transparenz", "Jede Empfehlung mit Begründung und Quellen"], ["🧑‍⚖️", "Kontrolle", "Mensch entscheidet ab klaren Schwellen"], ["🧾", "Nachvollziehbarkeit", "Lückenloses Prüfprotokoll je Vergabe"], ["🔒", "Datenhoheit", "Läuft lokal als Desktop-App, Daten bleiben im Unternehmen"]].map(x => `<div class="it"><div class="dot">${x[0]}</div><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join("")}</div></div></div>`;
+        <h3 style="margin-top:22px">Akzeptanz durch Gestaltung</h3><div class="feed">${[["eye", "Transparenz", "Jede Empfehlung mit Begründung und Quellen"], ["person", "Kontrolle", "Mensch entscheidet ab klaren Schwellen"], ["audit", "Nachvollziehbarkeit", "Lückenloses Prüfprotokoll je Vergabe"], ["lock", "Datenhoheit", "Datenhaltung in der Schweiz oder lokal als Desktop-App"]].map(x => `<div class="it"><div class="dot">${VI(x[0])}</div><div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join("")}</div></div></div>`;
     return { title: t("nav_kpi"), html, mount() {
       const upd = () => { VE.clear(); window.VAPP.render(); };
       $("#ga").addEventListener("change", e => { S.A = +e.target.value; upd(); });

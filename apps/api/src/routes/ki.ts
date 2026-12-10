@@ -1,10 +1,10 @@
 /** Angebote einlesen, KI-Analyse, KI-Protokoll und Budget. */
-import { bewertung, bieterFuer, freigabestufe, preisspiegelAusAngeboten, simulierePreisspiegel, STUFE, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
+import { ART, bewertung, bieterFuer, freigabestufe, MUSTER, portfolio, preisspiegelAusAngeboten, REGELN, simulierePreisspiegel, STUFE, STUFE_WER, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere } from "../audit.js";
-import { ladeBieter, ladeLv, ladePaket, ladeRegelwerk, type PaketMitId } from "../daten.js";
+import { ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk, type PaketMitId } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { KiFehler, type KiErgebnis } from "../ki/dienst.js";
 
@@ -48,7 +48,9 @@ async function pruefeBudget(db: Db, mandantId: string) {
   if (r?.budget != null && r.verbraucht >= r.budget) throw new Fehler(429, `Das monatliche KI-Budget von USD ${r.budget} ist aufgebraucht.`);
 }
 
-async function protokolliereLauf(db: Db, x: { mandant: string; paket: string; benutzer: string; art: "angebot_lesen" | "analyse"; erg?: Omit<KiErgebnis<unknown>, "daten">; daten?: unknown; status: "ok" | "fehler" | "abgelehnt"; fehler?: string }) {
+type LaufArt = "angebot_lesen" | "analyse" | "frage";
+
+async function protokolliereLauf(db: Db, x: { mandant: string; paket: string | null; benutzer: string; art: LaufArt; erg?: Omit<KiErgebnis<unknown>, "daten">; daten?: unknown; status: "ok" | "fehler" | "abgelehnt"; fehler?: string }) {
   const e = x.erg ?? { modell: "", simuliert: false, tokensEin: 0, tokensAus: 0, kostenUsd: 0, dauerMs: 0 };
   const [r] = await db.query<{ id: string }>(
     `INSERT INTO ki_lauf (mandant_id, paket_id, art, modell, simuliert, status, tokens_ein, tokens_aus, kosten_usd, dauer_ms, ergebnis, fehler, benutzer_id)
@@ -58,7 +60,7 @@ async function protokolliereLauf(db: Db, x: { mandant: string; paket: string; be
 }
 
 /** Führt einen KI-Aufruf aus und protokolliert ihn auch bei Fehlern. */
-async function mitProtokoll<T>(db: Db, x: { mandant: string; paket: string; benutzer: string; art: "angebot_lesen" | "analyse" }, lauf: () => Promise<KiErgebnis<T>>) {
+async function mitProtokoll<T>(db: Db, x: { mandant: string; paket: string | null; benutzer: string; art: LaufArt }, lauf: () => Promise<KiErgebnis<T>>) {
   try {
     const erg = await lauf();
     const id = await protokolliereLauf(db, { ...x, erg, daten: erg.daten, status: "ok" });
@@ -68,6 +70,49 @@ async function mitProtokoll<T>(db: Db, x: { mandant: string; paket: string; benu
     await protokolliereLauf(db, { ...x, erg: (e as KiFehler & { basis?: KiErgebnis<unknown> }).basis, status: e.art === "abgelehnt" ? "abgelehnt" : "fehler", fehler: e.message });
     throw new Fehler(e.art === "nicht_verfuegbar" ? 503 : 502, e.message);
   }
+}
+
+/** Projektdaten für „Frag das Projekt“: kompakt, nur was eine Antwort mit Zahlen braucht. */
+export async function projektKontext(db: Db, mandantId: string, pid: string, heuteKw?: number) {
+  const [pr] = await db.query<{ name: string; kurz: string; ort: string; daten: Record<string, unknown> }>("SELECT name, kurz, ort, daten FROM projekt WHERE id = $1 AND mandant_id = $2", [pid, mandantId]);
+  if (!pr) throw new Fehler(404, "Projekt nicht gefunden");
+  const [P, rw, E, AN] = await Promise.all([
+    ladePakete(db, mandantId, pid), ladeRegelwerk(db, mandantId),
+    db.query<{ bkp: string; art: string; stufe: number; bieter_name: string | null; betrag: number | null; begruendung: string; rolle: string; erstellt_am: string }>(
+      `SELECT p.bkp, e.art, e.stufe, e.bieter_name, e.betrag, e.begruendung, b.rolle, e.erstellt_am FROM entscheid e JOIN paket p ON p.id = e.paket_id JOIN benutzer b ON b.id = e.benutzer_id
+        WHERE e.mandant_id = $1 AND p.projekt_id = $2 ORDER BY e.erstellt_am`, [mandantId, pid]),
+    ladeAnalysen(db, mandantId, pid)
+  ]);
+  const pf = portfolio(P, rw);
+  const r0 = (v: number) => Math.round(v);
+  const pakete = await Promise.all(P.map(async p => {
+    const f = freigabestufe(p, rw), m = await preisspiegelFuer(db, mandantId, pid, p);
+    const R = m.bid.length ? bewertung(m) : [];
+    const ana = AN.find(a => a.bkp === p.k)?.ergebnis as { empfehlung?: { bieter?: string } } | undefined;
+    const ent = E.filter(e => e.bkp === p.k).at(-1);
+    return {
+      bkp: p.k, bezeichnung: p.n, menge: p.q, vertragsart: ART[p.a], kraljic: p.kr, beschaffungsmuster: MUSTER[p.kr],
+      budget_chf: r0(p.b), bestangebot_chf: r0(p.o), abweichung_prozent: Math.round((p.o / p.b - 1) * 1000) / 10,
+      freigabestufe: STUFE[f.l], freigabe_durch: STUFE_WER[f.l], ausgeloeste_regeln: f.f.map(id => REGELN.find(r => r.id === id)?.t ?? id),
+      neuer_lieferant: p.nw, lieferzeit_wochen: p.lz, montage_kw: p.mk, bestell_kw_spaetestens: p.mk - p.lz, mengenquelle: p.src, sparpotenzial: p.sp || null,
+      angebote: { quelle: m.quelle === "angebote" ? "eingelesen" : "simuliert", anzahl: m.bid.length,
+        rangliste: R.slice(0, 3).map(r => ({ bieter: m.bid[r.i]!.name, vergleichspreis_chf: r0(r.cmp), punkte: Math.round(r.s * 100) / 100, auffaelligkeiten: m.bid[r.i]!.flags.length })) },
+      ki_empfehlung: ana?.empfehlung?.bieter ?? null,
+      status: ent ? { freigabe: "vergeben", verhandeln: "zurück in Verhandlung", ablehnen: "abgelehnt, Neuausschreibung" }[ent.art] ?? ent.art : "offen",
+      entscheid: ent ? { art: ent.art, bieter: ent.bieter_name, betrag_chf: ent.betrag, rolle: ent.rolle, datum: ent.erstellt_am, begruendung: ent.begruendung.slice(0, 300) } : null
+    };
+  }));
+  return {
+    projekt: { name: pr.name, kurz: pr.kurz, ort: pr.ort, ...pr.daten },
+    stand: { heute_kw: heuteKw ?? null, waehrung: "CHF netto ohne MWST" },
+    regelwerk: { stufe_a_bis_chf: rw.A, stufe_b_bis_chf: rw.B, stufen: { A: "Agent vergibt autonom (mit Protokoll)", B: "Einkaufsleitung gibt frei", C: "Geschäftsleitung gibt frei" },
+      eskalationsregeln: REGELN.filter(r => rw.regeln[r.id]).map(r => r.t) },
+    portfolio: { pakete: pf.n, budget_chf: r0(pf.tb), angebote_chf: r0(pf.to), abweichung_prozent: Math.round(pf.abw * 10) / 10,
+      je_stufe: pf.st.map((x, i) => ({ stufe: STUFE[i], pakete: x.n, volumen_chf: r0(x.v) })),
+      durchlaufzeit_tage: { manuell: Math.round(pf.dm * 10) / 10, mit_agenten: Math.round(pf.da * 10) / 10 } },
+    annahmen_mittelabfluss: "Lieferungen: 30 % bei Bestellung, Rest gleichmässig über 4 Wochen ab Montage-KW. Werkleistungen: gleichmässig über 6 Wochen ab Montage-KW. Basis Bestangebot, sonst Budget.",
+    pakete
+  };
 }
 
 export async function kiRouten(app: FastifyInstance) {
@@ -98,6 +143,20 @@ export async function kiRouten(app: FastifyInstance) {
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.budget", objekt: "KI-Budget", details: { budget_usd } });
     });
     return { budget_usd };
+  });
+
+  /* ---------- Frag das Projekt ---------- */
+  app.post("/projekte/:pid/frage", async req => {
+    const b = erfordere(req, "daten.lesen");
+    const { pid } = z.object({ pid: z.uuid() }).parse(req.params);
+    const { frage, heute_kw } = z.object({ frage: z.string().trim().min(2).max(500), heute_kw: z.number().int().min(1).max(53).optional() }).parse(req.body);
+    if (!ki.aktiv) throw new Fehler(503, "Für freie Fragen ist kein KI-Zugang eingerichtet.");
+    await pruefeBudget(db, b.mandant_id);
+    const kontext = await projektKontext(db, b.mandant_id, pid, heute_kw);
+    const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: null, benutzer: b.id, art: "frage" }, () => ki.frageProjekt(frage, kontext));
+    await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.frage", objekt: "Frag das Projekt", details: { frage: frage.slice(0, 200), ki: erg.modell, kosten_usd: Math.round(erg.kostenUsd * 10000) / 10000 } }));
+    const bekannt = new Set(kontext.pakete.map(p => p.bkp));
+    return { ...erg.daten, sicherheit: Math.max(0, Math.min(100, Math.round(erg.daten.sicherheit))), quellen: erg.daten.quellen.map(q => ({ ...q, bkp: q.bkp && bekannt.has(q.bkp) ? q.bkp : null })), modell: erg.modell, simuliert: erg.simuliert };
   });
 
   /* ---------- Angebote ---------- */

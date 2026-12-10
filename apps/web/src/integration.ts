@@ -7,6 +7,8 @@ import { angeboteKarte, type AngebotServer, type AnalyseServer } from "./angebot
 import { api, type Ich } from "./api";
 import { oeffneProjekt, projektKarte, projektWahl, type ProjektKurz } from "./projekte";
 import { esc, frage, meldung } from "./ui";
+import { setzeServerFrage, type ServerAntwort } from "./cockpit/frag";
+import { HEUTE } from "./cockpit/kennzahlen";
 import { druckeVergabeantrag } from "./vergabeantrag";
 
 export interface EntscheidServer { id: string; bkp: string; art: "freigabe" | "verhandeln" | "ablehnen"; stufe: number; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
@@ -113,5 +115,7 @@ export function verbinde({ ich, projekte, projektId, entscheide, angebote, analy
     const foot = $(".side .foot"); if (foot) foot.innerHTML = `<span class="pulse"></span><b>${esc(ich.mandant.name)}</b><br><span>Agenten im Simulationsmodus</span>`;
   }
   V.admin = adminView(ich, kiAktiv, projektKarte(ich, projekte, projektId));
+  // „Frag das Projekt“: mit KI-Zugang beantwortet Claude auf dem Server, sonst rechnet die Oberfläche selbst.
+  setzeServerFrage(kiAktiv ? frageText => api<ServerAntwort>("POST", `/api/projekte/${projektId}/frage`, { frage: frageText, heute_kw: HEUTE }) : null);
   VAPP.render();
 }

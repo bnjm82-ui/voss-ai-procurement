@@ -46,7 +46,7 @@ function fixtures(f){const F=[];
  return F}
 
 /* ===================== Zeichnungs-Werkzeuge ===================== */
-const st={floor:1,col:true,sel:null,view:"sued",det:"boden",detVar:"wohnen",expl:0,upto:3,col3:true};
+const st={hl:null,floor:1,col:true,sel:null,view:"sued",det:"boden",detVar:"wohnen",expl:0,upto:3,col3:true};
 const f2=v=>v.toFixed(2);
 const fm=v=>(Math.round(v*100)/100).toFixed(2);           // Meter, 2 Dezimalen (CH-Planformat)
 const fmm=v=>String(Math.round(v));                       // Millimeter
@@ -76,7 +76,7 @@ const DEFS=`<defs>
 <pattern id="hErde" width="0.5" height="0.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.5" height="0.5" fill="#efe9dd"/><line x1="0" y1="0" x2="0" y2="0.5" stroke="#b5a88e" stroke-width="0.04"/></pattern>
 <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10z" fill="var(--d-ink)"/></marker>
 </defs>`;
-const C=k=>st.col&&COL[k]?COL[k]:null;
+const C=k=>st.col&&COL[k]&&(!st.hl||st.hl===k)?COL[k]:null;
 function titel(x,y,w,ts,titel,mass,nr){return `<g class="tb"><rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(ts*3.4)}" class="tbr"/>`+T(x+ts*0.6,y+ts*1.35,titel,"tt",`style="font-size:${ts*1.05}px"`)+T(x+ts*0.6,y+ts*2.7,`Massstab ${mass} · Plan-Nr. ${nr} · Fiktive Beispielplanung, nicht für Ausführung`,"t3",`style="font-size:${ts*0.62}px"`)+`</g>`}
 function nordpfeil(x,y,r){return `<g class="np"><circle cx="${x}" cy="${y}" r="${r}" fill="none" class="ln"/><path d="M${x},${y-r*0.95} L${x+r*0.38},${y+r*0.6} L${x},${y+r*0.3} L${x-r*0.38},${y+r*0.6}z" fill="var(--d-ink)"/><text x="${x}" y="${y-r*1.2}" class="t1" text-anchor="middle" style="font-size:${r*0.8}px">N</text></g>`}
 function massstab(x,y,len,ts){let s="";for(let i=0;i<len;i++)s+=Rr(x+i,y,1,ts*0.35,i%2?"var(--d-paper)":"var(--d-ink)",'stroke="var(--d-ink)" stroke-width="0.03"');[0,len/2,len].forEach(v=>{s+=T(x+v,y+ts*1.1,v+" m","t3",`text-anchor="middle" style="font-size:${ts*0.6}px"`)});return s}
@@ -295,7 +295,7 @@ function init3d(host){if(!window.THREE||!host)return null;if(R3&&R3.host===host)
  dom.addEventListener("wheel",e=>{e.preventDefault();R3.dist=Math.max(25,Math.min(140,R3.dist*(e.deltaY>0?1.08:0.93)));draw3d()},{passive:false});
  new ResizeObserver(()=>draw3d()).observe(host);return R3}
 function build3d(){const {T:Th,root}=R3;while(root.children.length)root.remove(root.children[0]);R3.floors=[];
- const col=k=>new Th.Color(st.col3&&COL[k]?COL[k]:(k==="bestand"?"#d4d0c8":k==="glass"?"#a9cbe8":"#f4f1ea"));
+ const col=k=>new Th.Color(st.col3&&COL[k]&&(!st.hl||st.hl===k)?COL[k]:(k==="bestand"?"#d4d0c8":k==="glass"?"#a9cbe8":"#f4f1ea"));
  const mats={};const mat=(k,op)=>{const key=k+(op||"")+st.col3;if(!mats[key])mats[key]=new Th.MeshLambertMaterial({color:col(k),transparent:!!op,opacity:op||1});return mats[key]};
  const edgeM=new Th.LineBasicMaterial({color:0x1f2937,transparent:true,opacity:0.3});
  const box=(g,x1,y1,z1,x2,y2,z2,k,op)=>{const m=new Th.Mesh(new Th.BoxGeometry(Math.max(0.01,x2-x1),Math.max(0.01,z2-z1),Math.max(0.01,y2-y1)),mat(k,op));m.position.set((x1+x2)/2,(z1+z2)/2,(y1+y2)/2);g.add(m);

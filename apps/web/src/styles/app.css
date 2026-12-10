@@ -1,25 +1,30 @@
-/* Voss AI Cockpit 2.0: Designsystem (dunkel/hell) */
+/* Voss AI: Designsystem. Ruhig, präzise, eine Akzentfarbe. Hell als Standard, dunkler Modus gleichwertig. */
 :root{
-  --bg:#070b16; --bg2:#0b1222; --s1:#0f172a; --s2:#131d35; --s3:#1a2645; --line:#22305a; --line2:#2c3c6b;
-  --ink:#eef2ff; --ink2:#a9b4d6; --ink3:#6f7ba3;
-  --acc:#22d3ee; --acc2:#8b5cf6; --acc3:#f472b6; --grad:linear-gradient(120deg,#22d3ee 0%,#6366f1 55%,#c026d3 100%);
-  --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
-  --sA:#00a888; --sB:#338ced; --sC:#e76624;
-  --k1:#338ced; --k2:#e76624; --k3:#00a888; --k4:#d28e05;
-  --r:16px; --r2:10px; --sh:0 10px 40px rgba(0,0,0,.35);
+  --bg:#f5f5f2; --bg2:#efefeb; --s1:#ffffff; --s2:#f8f8f6; --s3:#efefeb; --line:#e5e4df; --line2:#d4d3cd;
+  --ink:#121418; --ink2:#464b55; --ink3:#7b808a;
+  --acc:#2348c8; --acc-ink:#ffffff; --acc-soft:color-mix(in srgb,var(--acc) 9%,transparent); --acc2:var(--acc); --acc3:#d52b1e; --grad:var(--acc);
+  --swiss:#d52b1e;
+  --ok:#1d8457; --warn:#a86c12; --bad:#c23b3b;
+  --sA:#2a9d78; --sB:#8a63d2; --sC:#d4782a;
+  --k1:#4f6bd8; --k2:#d4782a; --k3:#2a9d78; --k4:#a8841e;
+  --r:14px; --r2:10px; --sh:0 1px 2px rgba(18,20,24,.04),0 2px 8px rgba(18,20,24,.04); --sh2:0 12px 40px rgba(18,20,24,.10);
+  --font:"Inter Variable",Inter,"Segoe UI","SF Pro Text",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
   /* Zeichnungen (Papier) */
   --d-paper:#fbfaf6; --d-ink:#1d2433; --d-ink2:#4b5563; --d-floor:#f2ede3; --d-floor2:#ebe7df; --d-bestand:#d9d4ca; --d-hatch:#6d675c;
   --d-facade:#efe9df; --d-sockel:#cfc7b9; --d-row:#f1efe8;
-  color-scheme:dark;
-}
-:root[data-theme="light"]{
-  --bg:#f4f6fb; --bg2:#eef1f8; --s1:#ffffff; --s2:#f7f8fc; --s3:#eef1f8; --line:#e1e6f0; --line2:#cfd6e6;
-  --ink:#0f172a; --ink2:#475069; --ink3:#7d87a3; --sh:0 10px 30px rgba(15,23,42,.08);
-  --sA:#00b894; --sB:#257de0; --sC:#f47230; --k1:#257de0; --k2:#f47230; --k3:#00b894; --k4:#f2a600;
   color-scheme:light;
 }
+:root[data-theme="dark"]{
+  --bg:#0b0c0f; --bg2:#101115; --s1:#141519; --s2:#191b20; --s3:#22242a; --line:#262930; --line2:#343842;
+  --ink:#eceef2; --ink2:#a9aeb8; --ink3:#747a86; --sh:none; --sh2:0 16px 48px rgba(0,0,0,.45);
+  --acc:#7c97ff; --acc-ink:#0b0c0f;
+  --ok:#43c08c; --warn:#e3a740; --bad:#f07a7a;
+  --sA:#35b088; --sB:#a487ea; --sC:#d97f3a; --k1:#7f95f0; --k2:#d97f3a; --k3:#35b088; --k4:#c9a43c;
+  color-scheme:dark;
+}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Segoe UI","SF Pro Text",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 var(--font);font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
 body{overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 a{color:var(--acc)}
@@ -29,7 +34,7 @@ body.shot .app{height:auto;min-height:100vh}
 .aurora{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55;background:
  radial-gradient(600px 400px at 85% -10%,rgba(139,92,246,.28),transparent 60%),
  radial-gradient(500px 380px at 10% 110%,rgba(34,211,238,.18),transparent 60%)}
-:root[data-theme="light"] .aurora{opacity:.35}
+
 /* Sidebar */
 .side{position:relative;z-index:2;background:linear-gradient(180deg,var(--s1),var(--bg2));border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px;gap:6px}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
@@ -132,7 +137,7 @@ tr.sum td{font-weight:700;border-top:1px solid var(--line2)}
 .agent.run::before{content:"";position:absolute;inset:-1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.08),transparent);animation:sh 1.4s linear infinite}
 @keyframes sh{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .log{font:12px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:#050913;color:#a7f3d0;border-radius:12px;padding:12px 14px;height:220px;overflow:auto;border:1px solid var(--line)}
-:root[data-theme="light"] .log{background:#0f172a}
+
 .log .ts{color:#64748b}.log .w{color:#fbbf24}.log .i{color:#93c5fd}
 .timer{font-variant-numeric:tabular-nums;font-size:30px;font-weight:700;letter-spacing:-.5px}
 /* Freigabe */
@@ -186,8 +191,8 @@ tr.sum td{font-weight:700;border-top:1px solid var(--line2)}
 .sheet.mm .tbr{stroke-width:1.5}
 .sheet .rm.pick{cursor:pointer}.sheet .rm.pick:hover{filter:brightness(.94)}
 .sheet .layer{cursor:pointer}.sheet .layer:hover{filter:brightness(.92)}
-.m3d{height:560px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#1b2a4d,#070b16);border:1px solid var(--line)}
-:root[data-theme="light"] .m3d{background:radial-gradient(circle at 50% 30%,#ffffff,#dfe6f3)}
+.m3d{height:560px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#ffffff,#e4e5e0);border:1px solid var(--line)}
+:root[data-theme="dark"] .m3d{background:radial-gradient(circle at 50% 30%,#1d2027,#0b0c0f)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);cursor:pointer}
 .sw input{accent-color:var(--acc)}
