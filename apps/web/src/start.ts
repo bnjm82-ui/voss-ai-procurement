@@ -15,6 +15,7 @@ import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
+import { uebersetzeSzenario } from "./i18n/szenario";
 
 const w = window as unknown as Record<string, unknown>;
 
@@ -38,7 +39,7 @@ export async function starte() {
   // Desktop-App: Startseite mit Serverwahl; mit Server lädt das Fenster die gehostete App direkt
   if (istDesktop() && !desktopStart()) return;
   if (istDesktop() || !(await serverErreichbar())) {
-    const VD = structuredClone(REFERENZSZENARIO), store = createStore();
+    const VD = uebersetzeSzenario(structuredClone(REFERENZSZENARIO)), store = createStore();
     Object.assign(w, { VD, VSTORE: store, VE: createEngine(VD, store) });
     document.body.classList.add("offline");
     // Öffentliche Vorschau ohne Server: ohne Adresse startet die Landingpage; die Desktop-App öffnet direkt das Cockpit

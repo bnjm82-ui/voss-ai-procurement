@@ -1,4 +1,6 @@
 /** Kleine Oberflächenbausteine ausserhalb der Cockpit-Ansichten: Meldungen, Rückfragen, Escaping. */
+import { tr } from "./i18n";
+
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export function meldung(text: string, art: "ok" | "fehler" = "ok") {
@@ -20,7 +22,7 @@ export function frage(titel: string, hinweis: string, pflicht = true): Promise<s
     box.className = "modal";
     box.innerHTML = `<form class="card" role="dialog" aria-modal="true" aria-labelledby="mtitel"><h3 id="mtitel">${esc(titel)}</h3><p class="sub">${esc(hinweis)}</p>
       <textarea name="t" rows="4" maxlength="2000" ${pflicht ? "required" : ""}></textarea>
-      <div class="row-end"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn pri">Bestätigen</button></div></form>`;
+      <div class="row-end"><button type="button" class="btn" data-x>${tr("Abbrechen")}</button><button class="btn pri">${tr("Bestätigen")}</button></div></form>`;
     document.body.appendChild(box);
     const form = box.querySelector("form")!, ta = box.querySelector("textarea")!;
     const zu = (v: string | null) => { box.remove(); resolve(v); };
@@ -37,7 +39,7 @@ export function bestaetige(titel: string, text: string, knopf: string): Promise<
     const box = document.createElement("div");
     box.className = "modal";
     box.innerHTML = `<form class="card" role="alertdialog" aria-modal="true" aria-labelledby="mtitel"><h3 id="mtitel">${esc(titel)}</h3><p class="sub">${esc(text)}</p>
-      <div class="row-end"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn pri">${esc(knopf)}</button></div></form>`;
+      <div class="row-end"><button type="button" class="btn" data-x>${tr("Abbrechen")}</button><button class="btn pri">${esc(knopf)}</button></div></form>`;
     document.body.appendChild(box);
     const zu = (v: boolean) => { box.remove(); resolve(v); };
     box.querySelector("form")!.addEventListener("submit", e => { e.preventDefault(); zu(true); });

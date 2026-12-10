@@ -9,7 +9,8 @@ export const DEMO_PASSWORT = "e2e-demo-passwort";
 export default defineConfig({
   testDir: "test/e2e",
   timeout: 30_000,
-  use: { trace: "off", launchOptions: executablePath ? { executablePath } : {} },
+  // Deutsch fest, damit die Browsersprache die Tests nicht umstellt
+  use: { trace: "off", locale: "de-CH", launchOptions: executablePath ? { executablePath } : {} },
   projects: [
     // Statische Vorführung ohne Server (wie Cockpit 2.0)
     { name: "offline", testMatch: /offline\.spec\.ts/, use: { baseURL: "http://localhost:4173" } },

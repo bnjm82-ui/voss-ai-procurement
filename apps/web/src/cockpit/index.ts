@@ -6,6 +6,7 @@ import { installiereUebersicht, uebersicht } from "./dashboard";
 import { installiereFrage } from "./frag";
 import { ch, ico } from "./icons";
 import { zeigeLanding } from "./landing";
+import { tr } from "../i18n";
 
 export function installiere() {
   const w = window as any, V = w.VVIEWS;
@@ -18,7 +19,7 @@ export function installiere() {
   if (foot && !document.querySelector(".side .trust")) {
     const t = document.createElement("div");
     t.className = "trust";
-    t.innerHTML = `<div>${ch()}Datenhaltung Schweiz</div><div>${ico("law")}ausgelegt auf revDSG</div><div>${ico("audit")}Prüfprotokoll SHA-256</div><div>${ico("layers")}BKP · SIA 118</div>`;
+    t.innerHTML = `<div>${ch()}${tr("Datenhaltung Schweiz")}</div><div>${ico("law")}${tr("ausgelegt auf revDSG")}</div><div>${ico("audit")}${tr("Prüfprotokoll SHA-256")}</div><div>${ico("layers")}${tr("BKP · SIA 118")}</div>`;
     foot.after(t);
   }
   // Modell im Gebäudemodell-Reiter: Legende über ein Paket fahren lässt es aufleuchten

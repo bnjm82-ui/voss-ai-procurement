@@ -5,6 +5,10 @@ import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
 import { protokolliere } from "../audit.js";
 import { ladePaket } from "../daten.js";
+import { sprache, t } from "../sprache.js";
+
+/** Sprache eines Exports: ?sprache=fr, sonst Accept-Language des Browsers */
+const spracheAus = (req: { query: unknown; headers: Record<string, unknown> }) => sprache((req.query as Record<string, unknown> | undefined)?.sprache ?? req.headers["accept-language"]);
 import { preisspiegelFuer } from "./ki.js";
 
 /** CSV-Zelle: Trenner und Anführungszeichen maskieren, Formeln entschärfen (CSV-Injection in Excel) */
@@ -66,9 +70,10 @@ export async function projektRouten(app: FastifyInstance) {
       `SELECT p.bkp, p.bezeichnung, p.budget, e.art, e.stufe, e.regeln, e.bieter_name, e.betrag, e.begruendung, u.name AS benutzer, u.rolle, e.erstellt_am
          FROM entscheid e JOIN paket p ON p.id = e.paket_id JOIN benutzer u ON u.id = e.benutzer_id
         WHERE e.mandant_id = $1 AND p.projekt_id = $2 ORDER BY p.bkp, e.erstellt_am`, [b.mandant_id, pid]);
-    return sende(reply, `Vergaben_${pr.kurz}.csv`, csv(
-      ["BKP", "Bezeichnung", "Budget CHF", "Entscheid", "Stufe", "Ausgelöste Regeln", "Bieter", "Betrag CHF", "Abweichung zum Budget %", "Begründung", "Person", "Rolle", "Zeitpunkt"],
-      rows.map(r => [r.bkp, r.bezeichnung, r.budget, r.art, STUFE[r.stufe], r.regeln.join(", "), r.bieter_name, r.betrag, r.betrag != null ? Math.round((r.betrag / r.budget - 1) * 1000) / 10 : null, r.begruendung, r.benutzer, r.rolle, new Date(r.erstellt_am).toISOString()])));
+    const sp = spracheAus(req), x = (s: string) => t(sp, s);
+    return sende(reply, `${x("Vergaben")}_${pr.kurz}.csv`, csv(
+      ["BKP", "Bezeichnung", "Budget CHF", "Entscheid", "Stufe", "Ausgelöste Regeln", "Bieter", "Betrag CHF", "Abweichung zum Budget %", "Begründung", "Person", "Rolle", "Zeitpunkt"].map(x),
+      rows.map(r => [r.bkp, r.bezeichnung, r.budget, x(r.art), STUFE[r.stufe], r.regeln.join(", "), r.bieter_name, r.betrag, r.betrag != null ? Math.round((r.betrag / r.budget - 1) * 1000) / 10 : null, r.begruendung, r.benutzer, x(r.rolle), new Date(r.erstellt_am).toISOString()])));
   });
 
   app.get("/projekte/:pid/pakete/:bkp/export/preisspiegel.csv", async (req, reply) => {
@@ -78,12 +83,13 @@ export async function projektRouten(app: FastifyInstance) {
     if (!p) throw new Fehler(404, "Paket nicht gefunden");
     const m = await preisspiegelFuer(db, b.mandant_id, pid, p), R = bewertung(m);
     const fehlt = (i: number, j: number) => fehlendePositionen(m.bid[i]!).includes(j);
-    const zeilen: unknown[][] = m.pos.map((x, j) => [x.nr, x.t, x.q, x.u, x.kv, ...m.bid.map((bb, i) => (fehlt(i, j) ? "fehlt" : bb.ep[j]))]);
-    zeilen.push(["", "Total netto", "", "", m.kv, ...m.bid.map(bb => bb.total)]);
-    zeilen.push(["", "Vergleichspreis inkl. fehlender Positionen", "", "", "", ...m.bid.map((_, i) => R.find(r => r.i === i)!.cmp)]);
-    zeilen.push(["", "Punkte (Preis 60, Termin 20, Qualität 15, Nachhaltigkeit 5)", "", "", "", ...m.bid.map((_, i) => Math.round(R.find(r => r.i === i)!.s * 100) / 100)]);
-    zeilen.push(["", "Rang", "", "", "", ...m.bid.map((_, i) => R.findIndex(r => r.i === i) + 1)]);
-    zeilen.push(["", m.quelle === "angebote" ? "Quelle: eingelesene Angebote" : "Quelle: simulierte Angebote (Referenzszenario)"]);
-    return sende(reply, `Preisspiegel_BKP_${bkp}.csv`, csv(["Pos.", "Beschrieb", "Menge", "Einheit", "KV EP", ...m.bid.map(bb => bb.name)], zeilen));
+    const sp = spracheAus(req), tx = (s: string) => t(sp, s);
+    const zeilen: unknown[][] = m.pos.map((x, j) => [x.nr, x.t, x.q, x.u, x.kv, ...m.bid.map((bb, i) => (fehlt(i, j) ? tx("fehlt") : bb.ep[j]))]);
+    zeilen.push(["", tx("Total netto"), "", "", m.kv, ...m.bid.map(bb => bb.total)]);
+    zeilen.push(["", tx("Vergleichspreis inkl. fehlender Positionen"), "", "", "", ...m.bid.map((_, i) => R.find(r => r.i === i)!.cmp)]);
+    zeilen.push(["", tx("Punkte (Preis 60, Termin 20, Qualität 15, Nachhaltigkeit 5)"), "", "", "", ...m.bid.map((_, i) => Math.round(R.find(r => r.i === i)!.s * 100) / 100)]);
+    zeilen.push(["", tx("Rang"), "", "", "", ...m.bid.map((_, i) => R.findIndex(r => r.i === i) + 1)]);
+    zeilen.push(["", m.quelle === "angebote" ? tx("Quelle: eingelesene Angebote") : tx("Quelle: simulierte Angebote (Referenzszenario)")]);
+    return sende(reply, `${tx("Preisspiegel")}_${tx("BKP")}_${bkp}.csv`, csv(["Pos.", "Beschrieb", "Menge", "Einheit", "KV EP"].map(tx).concat(m.bid.map(bb => bb.name)), zeilen));
   });
 }
