@@ -4,8 +4,8 @@
   "description": "KI-Agenten für die Beschaffung in der Bauwirtschaft: Anfrage, Agenten, Freigabe, KPI.",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#070b16",
-  "theme_color": "#070b16",
+  "background_color": "#121418",
+  "theme_color": "#f5f5f2",
   "lang": "de",
-  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
