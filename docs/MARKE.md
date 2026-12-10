@@ -2,17 +2,16 @@
 
 ![Vorher und nachher](marke/vorher-nachher.png)
 
-**Bildmarke:** ein V aus zwei Balken, die in einem Punkt zusammenlaufen. Die rote Spitze ist der Entscheid:
-viele Angebote, eine begründete Freigabe durch den Menschen.
+**Bildmarke:** ein schwungvolles V mit KI-Funken auf blauer Kachel. Das V steht für Voss, die Funken für die KI,
+die vorbereitet. Es ist derselbe Funke wie beim Fragefeld „Frag das Projekt“ in der App.
 
-| Teil | Hell | Dunkel |
-|---|---|---|
-| Kachel | Textfarbe `#121418` | Textfarbe `#eceef2` |
-| V | Hintergrund `#f5f5f2` bzw. Weiss | Hintergrund `#0b0c0f` |
-| Spitze | Schweizer Rot `#d52b1e` | Schweizer Rot `#d52b1e` |
+| Teil | Farbe |
+|---|---|
+| Kachel | Verlauf `#3a5bff` → `#1b34a8` (in hell und dunkel gleich) |
+| V und kleiner Funke | Weiss |
+| Grosser Funke | Hellcyan `#7cf0ff` |
 
-- App-Symbol und Favicon: `apps/web/public/icons/icon.svg` (dunkle Kachel mit feinem hellem Rand, damit sie auch auf dunklem Grund sichtbar ist).
-- In der App: `apps/web/src/marke.ts`; die Farben kommen aus dem Design, die Kachel kehrt sich im dunklen Modus selbst um.
+- App-Symbol und Favicon: `apps/web/public/icons/icon.svg`.
+- In der App: `apps/web/src/marke.ts`, Farben in `design.css` (`.logo`).
 - Desktop-Symbole neu erzeugen: `npm run icons -w @voss/desktop`.
-- Rot nur für die Spitze. Kein Schweizerkreuz verwenden (Wappenschutzgesetz).
 - Wortmarke: **VOSS AI** fett mit Sperrung, darunter „Procurement“.
