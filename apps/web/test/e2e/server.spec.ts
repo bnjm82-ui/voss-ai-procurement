@@ -235,6 +235,53 @@ test("Frag das Projekt: mit KI-Zugang antwortet Claude, bei Ausfall rechnet die 
   expect(errs.filter(e => !/status of 502/.test(e))).toEqual([]);
 });
 
+test("Support-Anfrage aus der App: Einkauf sendet, Administration sieht sie", async ({ page, browser }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai", "/#/support");
+  await page.goto("/#/bieter");
+  await page.goto("/#/support");
+  await page.getByLabel("Worum geht es?").selectOption("fehler");
+  await page.getByLabel("Betreff").fill("Bieterliste lädt nicht");
+  await page.getByLabel("Beschreibung").fill("Beim Öffnen der Bieterliste bleibt die Seite leer.");
+  await page.getByRole("button", { name: "Anfrage senden" }).click();
+  await expect(page.locator(".sdanke")).toContainText(/Anfrage #\d+ ist eingegangen/);
+  await expect(page.locator("#sliste")).toContainText("Bieterliste lädt nicht");
+
+  const ctx = await browser.newContext(); const p2 = await ctx.newPage();
+  await login(p2, "admin@demo.voss.ai", "/#/support");
+  await p2.goto("/#/support");
+  await expect(p2.locator("#sliste")).toContainText("Eva Kaufmann");
+  await p2.goto("/#/status");
+  await expect(p2.locator("#stliste")).toContainText("Datenbank");
+  await expect(p2.locator("#stzeit")).toContainText("Alle Kernsysteme in Betrieb");
+  await ctx.close();
+  expect(errs).toEqual([]);
+});
+
+test("Geführte Einrichtung: Administration lädt eine Person ein", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "admin@demo.voss.ai", "/#/start");
+  await page.goto("/#/start");
+  await expect(page.locator(".ein-fortschritt")).toContainText("von 4");
+  const team = page.locator('[data-schritt="team"]');
+  await expect(async () => { if ((await team.getAttribute("open")) === null) await team.locator("summary").click(); await expect(team).toHaveAttribute("open", "", { timeout: 500 }); }).toPass();
+  await team.getByPlaceholder("Vor- und Nachname").fill("Tina Test");
+  await team.getByPlaceholder("E-Mail").fill("tina@demo.voss.ai");
+  await team.getByLabel("Rolle").selectOption("lesen");
+  await team.getByRole("button", { name: "Einladen" }).click();
+  await expect(page.locator(".modal")).toContainText("Tina Test ist eingeladen");
+  expect((await page.locator(".modal .startpw").textContent())!.trim()).toHaveLength(14);
+  await expect(page.locator(".modal textarea")).toHaveValue(/tina@demo\.voss\.ai/);
+  await page.locator(".modal").getByRole("button", { name: "Fertig" }).click();
+  // Firmendaten speichern
+  const firma = page.locator('[data-schritt="firma"]');
+  await expect(async () => { if ((await firma.getAttribute("open")) === null) await firma.locator("summary").click(); await expect(firma).toHaveAttribute("open", "", { timeout: 500 }); }).toPass();
+  await firma.getByLabel("Adresse").fill("Musterstrasse 1");
+  await firma.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.locator('[data-schritt="firma"] .tag')).toHaveText("erledigt");
+  expect(errs).toEqual([]);
+});
+
 test("Freigaben per Handy: Passkey einrichten, danach Freigabe nur mit Bestätigung, im Prüfprotokoll vermerkt", async ({ page }) => {
   const errs = fehler(page);
   // Virtueller Authenticator von Chromium (wie Face ID / Fingerabdruck)
