@@ -362,3 +362,17 @@ a.btn.pri{color:var(--acc-ink)}
   .lp nav .wrap{gap:12px}
   .lp nav .brand small{display:none}
 }
+
+/* Handy (auch als installierte App vom Home-Bildschirm): Bereiche um Notch und Home-Leiste freihalten,
+   breite Werkzeugleisten umbrechen bzw. seitlich wischbar machen, Inhalte einspaltig */
+.top{padding-top:calc(12px + env(safe-area-inset-top))}
+@media (max-width:700px){
+  .side{padding-bottom:calc(6px + env(safe-area-inset-bottom));padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+  .main{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  .card .hd,.tools{flex-wrap:wrap}
+  .card .hd .search{flex:1 1 100%;width:100%;max-width:none}
+  .card .hd .seg,.tools>.seg{max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .card .hd .seg button,.tools>.seg button{flex:none}
+  .view .grid{grid-template-columns:minmax(0,1fr)!important}
+  .nav a{min-height:44px}
+}

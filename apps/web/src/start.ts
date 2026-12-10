@@ -42,7 +42,9 @@ export async function starte() {
     Object.assign(w, { VD, VSTORE: store, VE: createEngine(VD, store) });
     document.body.classList.add("offline");
     // Öffentliche Vorschau ohne Server: ohne Adresse startet die Landingpage; die Desktop-App öffnet direkt das Cockpit
-    if (!istDesktop()) w.VSTART = "landing";
+    // Als Handy-App vom Home-Bildschirm gestartet: wie die Desktop-App direkt ins Cockpit
+    const alsApp = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    if (!istDesktop() && !alsApp) w.VSTART = "landing";
     await ladeAnsichten();
     return;
   }

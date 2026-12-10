@@ -128,3 +128,26 @@ test("Offline-Demo zeigt keine Verwaltung", async ({ page }) => {
   await expect(page.locator("#nav")).toContainText("Übersicht");
   await expect(page.locator('#nav a[href="#/admin"]')).toHaveCount(0);
 });
+
+test.describe("Handy-App (PWA)", () => {
+  test("Manifest mit PNG-Symbolen und iPhone-Symbol sind erreichbar", async ({ page, request }) => {
+    await page.goto("/");
+    const m = await (await request.get("/manifest.webmanifest")).json();
+    expect(m.display).toBe("standalone");
+    for (const i of m.icons) expect((await request.get("/" + i.src)).ok(), i.src).toBe(true);
+    expect(m.icons.some((i: { purpose: string }) => i.purpose === "maskable")).toBe(true);
+    const apple = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+    expect((await request.get("/" + apple)).ok()).toBe(true);
+  });
+
+  test("startet nach dem ersten Besuch auch ohne Netz", async ({ page, context }) => {
+    await page.goto("/#/home");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await context.setOffline(true);
+    await page.goto("/#/bim");
+    await expect(page.locator("#title")).not.toBeEmpty();
+    await expect(page.locator("#view")).not.toBeEmpty();
+    await context.setOffline(false);
+  });
+});

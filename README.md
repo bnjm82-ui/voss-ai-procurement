@@ -52,6 +52,10 @@ Jede Freigabe, Regeländerung, jeder Import und jede Anmeldung landet im Prüfpr
 
 Windows, macOS und Linux über Tauri: verbindet sich mit dem Server des Unternehmens oder startet die Offline-Demo. Bauen und Signieren: [docs/DESKTOP.md](docs/DESKTOP.md).
 
+## Handy-App
+
+Die Web-App lässt sich auf iPhone und Android wie eine App auf den Home-Bildschirm legen (iPhone: in Safari Teilen, dann „Zum Home-Bildschirm“; Android: in Chrome „App installieren“). Sie startet dann ohne Browserleiste direkt im Cockpit und läuft nach dem ersten Aufruf auch ohne Netz als Offline-Demo. Mit Server meldet man sich wie im Browser an; Anmeldung und Projektdaten werden nie offline zwischengespeichert. Die Symbole entstehen aus `apps/web/public/icons/icon.svg` mit `npm run icons -w @voss/web`. Die öffentliche Demo wird bei jedem Merge in `main` auf GitHub Pages aktualisiert (`.github/workflows/pages.yml`).
+
 ## Entwicklung
 
 Voraussetzung: Node.js 20 oder neuer. Für die Entwicklung braucht es keine Datenbank: ohne `DATABASE_URL` läuft ein eingebettetes PostgreSQL (PGlite) im Speicher.

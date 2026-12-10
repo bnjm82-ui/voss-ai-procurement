@@ -108,7 +108,7 @@ export async function baueApp(k: Konfig) {
     await app.register(fastifyStatic, {
       root: k.webDir, index: ["index.html"], cacheControl: false,
       setHeaders: (res: { header(k: string, v: string): unknown }, pfad: string) => res.header("cache-control",
-        pfad.endsWith(".html") ? "no-cache" : /[\\/]assets[\\/]/.test(pfad) ? "public, max-age=31536000, immutable" : "public, max-age=3600")
+        pfad.endsWith(".html") || /(^|[\\/])(sw\.js|manifest\.webmanifest)$/.test(pfad) ? "no-cache" : /[\\/]assets[\\/]/.test(pfad) ? "public, max-age=31536000, immutable" : "public, max-age=3600")
     });
     app.setNotFoundHandler((_req, reply) => reply.header("cache-control", "no-cache").sendFile("index.html"));
   }
