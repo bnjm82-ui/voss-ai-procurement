@@ -14,13 +14,16 @@ jobs:
           - os: windows-latest
             args: ""
             bundle: apps/desktop/src-tauri/target/release/bundle
-          - os: macos-latest
+          # Intel-Mac: GitHub teilt ARM-Macs (macos-latest/macos-15) für dieses Konto derzeit nicht zu.
+          # Der Universal-Build läuft trotzdem auf Apple Silicon und Intel.
+          - os: macos-15-intel
             args: "--target universal-apple-darwin"
             bundle: apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
           - os: ubuntu-22.04
             args: "--bundles deb,appimage,rpm"
             bundle: apps/desktop/src-tauri/target/release/bundle
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +32,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.os, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
