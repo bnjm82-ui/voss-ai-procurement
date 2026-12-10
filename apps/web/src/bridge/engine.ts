@@ -10,7 +10,12 @@ import {
   type EingelesenesAngebot,
   type Bieter, type LvZeile, type Paket, type Preisspiegel, type Szenario
 } from "@voss/core";
+import { dez, tr } from "../i18n";
 export interface DatenQuelle { bieter(): Bieter[] | null; lv(k: string): LvZeile[] | null; /** eingelesene Angebote je BKP (Serverbetrieb) */ angebote?(k: string): EingelesenesAngebot[] | undefined; }
+
+/** Bezeichnungen der Fachlogik in der gewählten Sprache (die Fachlogik selbst bleibt deutsch) */
+const uebersetzt = <T extends Record<string, string>>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tr(v)])) as T;
+const dezimal = (s: string) => (dez() === "," ? s : s.replace(/(\d),(\d)/g, "$1.$2"));
 
 export function createEngine(VD: Szenario, store: DatenQuelle) {
   const state = regelwerk(VD.schwellen);
@@ -23,7 +28,8 @@ export function createEngine(VD: Szenario, store: DatenQuelle) {
     return p;
   };
   return {
-    MUSTER, ART, REGELN, state, STUFE, STUFE_TXT, STUFE_WER, MAN, AGT, W: GEWICHTUNG,
+    MUSTER: uebersetzt(MUSTER), ART: uebersetzt(ART), REGELN: REGELN.map(r => ({ ...r, t: tr(r.t), kurz: tr(r.kurz) })), state, STUFE,
+    STUFE_TXT: STUFE_TXT.map(s => tr(s)), STUFE_WER: STUFE_WER.map(s => tr(s)), MAN, AGT, W: GEWICHTUNG,
     level: (p: Paket) => freigabestufe(p, state),
     bestellKW,
     vergleich: (k: string) => {
@@ -33,7 +39,7 @@ export function createEngine(VD: Szenario, store: DatenQuelle) {
     },
     bewertung: (m: Preisspiegel) => bewertung(m, GEWICHTUNG),
     portfolio: () => portfolioCore(VD.P, state),
-    bieterFuer, chf, chfk, n2, pct,
+    bieterFuer, chf, chfk: (v: number) => dezimal(chfk(v)).replace(" Mio.", " " + tr("Mio.")), n2: (v: number) => dezimal(n2(v)), pct: (v: number, d?: number) => dezimal(pct(v, d)),
     clear: () => { for (const k in cache) delete cache[k]; }
   };
 }

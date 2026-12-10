@@ -2,6 +2,8 @@
  * Kennzahlen für die Executive-Ansichten: Lage, Risiken, offene Freigaben, Fristen, Mittelabfluss.
  * Alles wird aus den geladenen Projektdaten (window.VD) und der Fachlogik (window.VE) berechnet.
  */
+import { dez, tr } from "../i18n";
+
 const g = () => window as any;
 export const VD = () => g().VD;
 export const VE = () => g().VE;
@@ -13,12 +15,12 @@ export const HEUTE = 6;
 export interface PaketLage { p: any; l: number; d: number; delta: number; bestell: number; vergeben: boolean }
 
 export const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const de = (n: number, d = 0) => n.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(".", ",");
+const de = (n: number, d = 0) => n.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(".", dez());
 export const fmt = {
   mio: (v: number) => de(v / 1e6, 2),
   k: (v: number) => de(Math.round(v / 1000)),
   chf: (v: number) => "CHF " + de(Math.round(v)),
-  chfk: (v: number) => Math.abs(v) >= 1e6 ? `CHF ${de(v / 1e6, 2)} Mio.` : `CHF ${de(Math.round(v / 1000))}k`,
+  chfk: (v: number) => Math.abs(v) >= 1e6 ? `CHF ${de(v / 1e6, 2)} ${tr("Mio.")}` : `CHF ${de(Math.round(v / 1000))}k`,
   pct: (v: number, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "±") + de(Math.abs(v), d) + " %",
   n: de
 };
@@ -49,13 +51,13 @@ export function risiken(L = pakete()): Risiko[] {
   for (const x of L) {
     if (x.vergeben) continue;
     const gr: string[] = [], art: string[] = []; let s = 0;
-    if (x.d > 5) { gr.push(`Angebot ${fmt.pct(x.d)} über Budget (${fmt.chfk(x.delta)})`); art.push("Kosten"); s += x.d > 10 ? 3 : 2; }
+    if (x.d > 5) { gr.push(tr("Angebot {p} über Budget ({v})", { p: fmt.pct(x.d), v: fmt.chfk(x.delta) })); art.push("Kosten"); s += x.d > 10 ? 3 : 2; }
     const rest = x.bestell - HEUTE;
-    if (rest <= 3) { gr.push(rest < 0 ? `Bestellfrist KW ${x.bestell} überschritten` : `Bestellung bis KW ${x.bestell} (${rest === 0 ? "diese Woche" : `in ${rest} Wo.`})`); art.push("Termin"); s += rest <= 1 ? 3 : 2; }
-    if (x.p.nw) { gr.push("Neuer, nicht präqualifizierter Lieferant"); art.push("Lieferant"); s += 1.5; }
-    if (x.p.kr === "Engpass" && x.p.lz >= 8) { gr.push(`Engpassgut mit ${x.p.lz} Wochen Lieferzeit`); art.push("Versorgung"); s += 1.5; }
+    if (rest <= 3) { gr.push(rest < 0 ? tr("Bestellfrist KW {kw} überschritten", { kw: x.bestell }) : tr("Bestellung bis KW {kw} ({w})", { kw: x.bestell, w: rest === 0 ? tr("diese Woche") : tr("in {n} Wo.", { n: rest }) })); art.push("Termin"); s += rest <= 1 ? 3 : 2; }
+    if (x.p.nw) { gr.push(tr("Neuer, nicht präqualifizierter Lieferant")); art.push("Lieferant"); s += 1.5; }
+    if (x.p.kr === "Engpass" && x.p.lz >= 8) { gr.push(tr("Engpassgut mit {n} Wochen Lieferzeit", { n: x.p.lz })); art.push("Versorgung"); s += 1.5; }
     const fl = ve.vergleich(x.p.k).bid.reduce((a: number, b: any) => a + b.flags.length, 0);
-    if (fl) { gr.push(`${fl} Auffälligkeit${fl > 1 ? "en" : ""} im Preisspiegel`); art.push("Angebote"); s += Math.min(1.5, fl * 0.5); }
+    if (fl) { gr.push(fl > 1 ? tr("{n} Auffälligkeiten im Preisspiegel", { n: fl }) : tr("1 Auffälligkeit im Preisspiegel")); art.push("Angebote"); s += Math.min(1.5, fl * 0.5); }
     if (!gr.length) continue;
     const gew = s + Math.log10(Math.max(10_000, x.p.o)) - 4;
     out.push({ x, sev: s >= 3 ? "hoch" : s >= 2 ? "mittel" : "tief", score: gew, gruende: gr, art });
