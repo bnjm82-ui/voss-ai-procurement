@@ -7,6 +7,7 @@ import { protokolliere } from "../audit.js";
 import { ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk, type PaketMitId } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { KiFehler, type KiErgebnis } from "../ki/dienst.js";
+import { neueFreigabe } from "../push.js";
 
 const Params = z.object({ pid: z.uuid(), bkp: z.string().max(10) });
 
@@ -223,6 +224,10 @@ export async function kiRouten(app: FastifyInstance) {
     const info = Object.fromEntries(m.bid.map(x => [x.name, `${x.b.ort || "Ort unbekannt"}, Bewertung ${x.b.rating}/5, ${x.b.praeq ? "präqualifiziert" : "nicht präqualifiziert"}${x.b.neu ? ", neuer Lieferant" : ""}`]));
     const { erg } = await mitProtokoll(db, { mandant: b.mandant_id, paket: p.id, benutzer: b.id, art: "analyse" }, () => ki.analysiere(m, { stufe: STUFE[f.l], regeln: f.f, bieterInfo: info }));
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "ki.analyse", objekt: `BKP ${bkp}`, details: { empfehlung: erg.daten.empfehlung.bieter, quelle: m.quelle, ki: erg.simuliert ? "regelbasiert" : erg.modell, kosten_usd: Math.round(erg.kostenUsd * 10000) / 10000 } }));
+    // Empfehlung liegt vor: wer auf dieser Stufe entscheiden darf, bekommt eine Push-Mitteilung (läuft im Hintergrund)
+    const vergeben = (await db.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length > 0;
+    if (!vergeben) neueFreigabe(db, app.push, { mandantId: b.mandant_id, ausser: b.id, bkp, bezeichnung: p.n, stufe: f.l, projektId: pid })
+      .catch(e => req.log.warn({ err: e }, "Push-Mitteilung fehlgeschlagen"));
     return { bkp, ergebnis: erg.daten, modell: erg.modell, simuliert: erg.simuliert, erstellt_am: new Date().toISOString(), quelle: m.quelle };
   });
 }

@@ -6,8 +6,8 @@ test.describe.configure({ mode: "serial" });
 function fehler(page: Page) {
   const errs: string[] = [];
   page.on("pageerror", e => errs.push(e.message));
-  // Erwartete 401/403-Antworten der API erscheinen als Konsolenmeldung des Browsers
-  page.on("console", m => { if (m.type() === "error" && !/status of 40[13]/.test(m.text())) errs.push(m.text()); });
+  // Erwartete 401/403/428-Antworten der API erscheinen als Konsolenmeldung des Browsers
+  page.on("console", m => { if (m.type() === "error" && !/status of (40[13]|428)/.test(m.text())) errs.push(m.text()); });
   return errs;
 }
 
@@ -233,4 +233,30 @@ test("Frag das Projekt: mit KI-Zugang antwortet Claude, bei Ausfall rechnet die 
   await expect(page.locator(".ans .herkunft")).toContainText("aus den Projektdaten berechnet", { timeout: 8000 });
   await expect(page.locator("#atext")).toContainText("BKP 221");
   expect(errs.filter(e => !/status of 502/.test(e))).toEqual([]);
+});
+
+test("Freigaben per Handy: Passkey einrichten, danach Freigabe nur mit Bestätigung, im Prüfprotokoll vermerkt", async ({ page }) => {
+  const errs = fehler(page);
+  // Virtueller Authenticator von Chromium (wie Face ID / Fingerabdruck)
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "el@demo.voss.ai", "/#/freigaben");
+  await expect(page.locator(".hb-oben h2")).toContainText("auf Sie");
+  await page.locator("#hb-pk").click();
+  await page.locator(".hb-sheet input[name=pw]").fill(DEMO_PASSWORT);
+  await page.locator(".hb-sheet button.pri").click();
+  await expect(page.locator(".hb-geraet")).toContainText("Aktiv: Passkey");
+  const karte = page.locator(".hb-karte").filter({ hasText: "Stufe B" }).filter({ has: page.locator("[data-art=freigabe]") }).first();
+  const bkp = (await karte.locator(".hb-titel b").innerText()).match(/BKP (\S+)/)![1]!;
+  await karte.locator("[data-art=freigabe]").click();
+  await page.locator(".hb-sheet button.ok").click();
+  await page.locator(".hb-sheet [data-pk]").click();
+  await expect(page.locator(".toast").filter({ hasText: `BKP ${bkp} freigegeben` })).toBeVisible();
+  await page.locator("[data-f=erledigt]").click();
+  await expect(page.locator(".hb-liste")).toContainText("per Handy, bestätigt mit Passkey");
+  await page.goto(`/#/flow?k=${bkp}&s=2&ran=1`);
+  await expect(page.locator("#view")).toContainText("bestätigt mit Passkey");
+  expect(errs).toEqual([]);
 });

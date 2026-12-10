@@ -12,12 +12,13 @@ import { darfEntscheiden, ROLLEN, wer } from "../auth/rollen.js";
 import { ersetzeBieter, ersetzeLv, ladeBieter, ladeLv, ladePaket, ladePakete, ladeRegelwerk } from "../daten.js";
 import type { Db } from "../db/index.js";
 import { ich } from "./auth.js";
+import { BestaetigungBody, verlangeBestaetigung } from "../auth/bestaetigung.js";
 import { ladeAnalysen, ladeAngebote, preisspiegelFuer } from "./ki.js";
 
 const ART_TEXT = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" } as const;
 const ProjektParam = z.object({ pid: z.uuid() });
 
-interface EntscheidZeile { id: string; bkp: string; art: keyof typeof ART_TEXT; stufe: Stufe; regeln: string[]; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; }
+interface EntscheidZeile { id: string; bkp: string; art: keyof typeof ART_TEXT; stufe: Stufe; regeln: string[]; begruendung: string; bieter_name: string | null; betrag: number | null; benutzer: string; rolle: string; erstellt_am: string; bestaetigt: "passkey" | "code" | null; quelle: "cockpit" | "handy"; }
 
 async function projektVon(db: Db, mandantId: string, pid: string) {
   const [p] = await db.query<{ id: string; name: string; kurz: string; ort: string; daten: Record<string, unknown> }>(
@@ -27,7 +28,7 @@ async function projektVon(db: Db, mandantId: string, pid: string) {
 }
 
 const entscheide = (db: Db, mandantId: string, pid: string) => db.query<EntscheidZeile>(
-  `SELECT e.id, p.bkp, e.art, e.stufe, e.regeln, e.begruendung, e.bieter_name, e.betrag, b.name AS benutzer, b.rolle, e.erstellt_am
+  `SELECT e.id, p.bkp, e.art, e.stufe, e.regeln, e.begruendung, e.bieter_name, e.betrag, b.name AS benutzer, b.rolle, e.erstellt_am, e.bestaetigt, e.quelle
      FROM entscheid e JOIN paket p ON p.id = e.paket_id JOIN benutzer b ON b.id = e.benutzer_id
     WHERE e.mandant_id = $1 AND p.projekt_id = $2 ORDER BY e.erstellt_am, e.id`, [mandantId, pid]);
 
@@ -78,30 +79,41 @@ export async function apiRouten(app: FastifyInstance) {
   app.post("/projekte/:pid/pakete/:bkp/entscheide", async (req, reply) => {
     const b = erfordere(req, "daten.lesen");
     const { pid, bkp } = ProjektParam.extend({ bkp: z.string().max(10) }).parse(req.params);
-    const { art, begruendung } = z.object({ art: z.enum(["freigabe", "verhandeln", "ablehnen"]), begruendung: z.string().trim().max(2000).default("") }).parse(req.body);
+    const { art, begruendung, bestaetigung, quelle } = z.object({
+      art: z.enum(["freigabe", "verhandeln", "ablehnen"]), begruendung: z.string().trim().max(2000).default(""),
+      bestaetigung: BestaetigungBody, quelle: z.enum(["cockpit", "handy"]).default("cockpit")
+    }).parse(req.body);
     await projektVon(db, b.mandant_id, pid);
-    const erg = await db.tx(async t => {
+    /** Stufe, Berechtigung und Vergabestand; läuft vor der Bestätigung und nochmals gesperrt in der Transaktion */
+    const pruefe = async (t: Db) => {
       const p = await ladePaket(t, b.mandant_id, pid, bkp);
       if (!p) throw new Fehler(404, "Paket nicht gefunden");
-      // Sperrt das Paket, damit zwei gleichzeitige Freigaben nicht beide durchgehen
-      await t.query("SELECT id FROM paket WHERE id = $1 FOR UPDATE", [p.id]);
-      const rw = await ladeRegelwerk(t, b.mandant_id);
-      const f = freigabestufe(p, rw);
+      const f = freigabestufe(p, await ladeRegelwerk(t, b.mandant_id));
       if (!darfEntscheiden(b.rolle, f.l))
         throw new Fehler(403, `Stufe ${STUFE[f.l]}: Entscheid nur durch ${wer(f.l)}${f.l < 2 ? " oder höher" : ""}`);
       if ((await t.query("SELECT 1 FROM entscheid WHERE paket_id = $1 AND art = 'freigabe'", [p.id])).length)
         throw new Fehler(409, "Dieses Paket ist bereits vergeben");
       if (art !== "freigabe" && !begruendung) throw new Fehler(400, "Bitte eine Begründung angeben");
+      return { p, f };
+    };
+    await pruefe(db);
+    // Zweiter Faktor (Passkey oder Code), gebunden an genau dieses Paket und diesen Entscheid
+    const bestaetigt = await verlangeBestaetigung(app, req, b, `entscheid:${pid}:${bkp}:${art}`, bestaetigung);
+    const erg = await db.tx(async t => {
+      // Sperrt das Paket, damit zwei gleichzeitige Freigaben nicht beide durchgehen
+      const vorab = await ladePaket(t, b.mandant_id, pid, bkp);
+      if (vorab) await t.query("SELECT id FROM paket WHERE id = $1 FOR UPDATE", [vorab.id]);
+      const { p, f } = await pruefe(t);
       const m = await preisspiegelFuer(t, b.mandant_id, pid, p);
       const best = m.bid.length ? m.bid[bewertung(m)[0]!.i]! : null;
       const [ana] = await t.query<{ bieter: string | null }>("SELECT ergebnis->'empfehlung'->>'bieter' AS bieter FROM ki_lauf WHERE paket_id = $1 AND art = 'analyse' AND status = 'ok' ORDER BY erstellt_am DESC LIMIT 1", [p.id]);
       const [e] = await t.query<{ id: string; erstellt_am: string }>(
-        `INSERT INTO entscheid (mandant_id, paket_id, art, stufe, regeln, begruendung, bieter_name, betrag, benutzer_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, erstellt_am`,
-        [b.mandant_id, p.id, art, f.l, f.f, begruendung, best?.name ?? null, best?.total ?? null, b.id]);
+        `INSERT INTO entscheid (mandant_id, paket_id, art, stufe, regeln, begruendung, bieter_name, betrag, benutzer_id, bestaetigt, quelle)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, erstellt_am`,
+        [b.mandant_id, p.id, art, f.l, f.f, begruendung, best?.name ?? null, best?.total ?? null, b.id, bestaetigt, quelle]);
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: `entscheid.${art}`, objekt: `BKP ${bkp}`,
-        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null } });
-      return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art] };
+        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null, bestaetigt, quelle } });
+      return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art], bestaetigt, quelle };
     });
     return reply.code(201).send(erg);
   });

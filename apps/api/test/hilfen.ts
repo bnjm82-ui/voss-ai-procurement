@@ -1,15 +1,15 @@
-import { baueApp } from "../src/app.js";
+import { baueApp, type Konfig } from "../src/app.js";
 import { connect, migrate } from "../src/db/index.js";
 import { seedDemo } from "../src/seed.js";
 import { SimulierteKi, type KiDienst } from "../src/ki/dienst.js";
 
 export const PW = "demo-passwort-123";
 
-export async function testApp(ki: KiDienst = new SimulierteKi()) {
+export async function testApp(ki: KiDienst = new SimulierteKi(), extra: Partial<Konfig> = {}) {
   const db = await connect("memory://");
   await migrate(db);
   const demo = await seedDemo(db, PW);
-  const app = await baueApp({ db, sicheresCookie: false, loginLimit: 1000, ki });
+  const app = await baueApp({ db, sicheresCookie: false, loginLimit: 1000, ki, ...extra });
   const anmelden = async (email: string, passwort = PW) => {
     const r = await app.inject({ method: "POST", url: "/api/auth/login", headers: { "x-voss": "1" }, payload: { email, passwort } });
     const c = r.cookies.find(c => c.name === "voss_sid");
