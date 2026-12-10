@@ -10,7 +10,7 @@ function fehler(page: Page) {
   return errs;
 }
 
-const ANSICHTEN = ["home", "flow", "port", "bieter", "bim", "kpi", "data"];
+const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "kpi", "data"];
 
 for (const v of ANSICHTEN) {
   test(`Ansicht ${v} lädt ohne Fehler`, async ({ page }) => {
@@ -203,4 +203,42 @@ test.describe("Hilfe & Support", () => {
     await ctx.close();
     expect(errs).toEqual([]);
   });
+});
+
+test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bestätigung, Ablehnen nur mit Begründung", async ({ page }) => {
+  const errs = fehler(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/freigaben");
+  await expect(page.locator(".hb-oben h2")).toContainText("Freigaben warten auf Sie");
+  // Einkauf darf nur Stufe A
+  await page.locator("#hb-rolle").selectOption("einkauf");
+  await page.locator("[data-f=alle]").click();
+  await expect(page.locator(".hb-karte").filter({ hasText: "Stufe C" }).first()).toContainText("darf hier nicht entscheiden");
+  await page.locator("#hb-rolle").selectOption("geschaeftsleitung");
+  await page.locator("[data-f=mir]").click();
+  const erste = page.locator(".hb-karte").first(), bkp = (await erste.locator(".hb-titel b").innerText()).match(/BKP (\S+)/)![1]!;
+  await erste.locator("[data-art=freigabe]").click();
+  await page.locator(".hb-sheet button.ok").click();
+  await page.locator(".hb-sheet [data-pk]").click();
+  await expect(page.locator(".toast").filter({ hasText: `BKP ${bkp} freigegeben` })).toBeVisible();
+  await page.locator("[data-f=erledigt]").click();
+  await expect(page.locator(".hb-liste")).toContainText(`BKP ${bkp} freigegeben`);
+  await expect(page.locator(".hb-liste")).toContainText("Face ID / Fingerabdruck (Simulation)");
+  // Ablehnen: Begründung ist Pflicht
+  await page.locator("[data-f=mir]").click();
+  await page.locator(".hb-karte").first().locator("[data-art=ablehnen]").click();
+  await page.locator(".hb-sheet button.bad").click();
+  await expect(page.locator(".hb-sheet")).toBeVisible();
+  await page.locator(".hb-sheet textarea").fill("Preis zu hoch");
+  await page.locator(".hb-sheet button.bad").click();
+  await page.locator(".hb-sheet [data-pk]").click();
+  await expect(page.locator(".toast").last()).toContainText("Abgelehnt");
+  // Entscheid ist im Cockpit (Live-Ablauf) sichtbar
+  await page.goto(`/#/flow?k=${bkp}&s=2&ran=1`);
+  await expect(page.locator("#view")).toContainText("per Handy, Demo");
+  // Push-Mitteilung simuliert
+  await page.goto("/#/freigaben");
+  await page.locator("#hb-pushdemo").click();
+  await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
+  expect(errs).toEqual([]);
 });
