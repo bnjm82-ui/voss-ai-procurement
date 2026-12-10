@@ -103,8 +103,14 @@ export async function baueApp(k: Konfig) {
   app.all("/api/*", async (_req, reply) => reply.code(404).send({ fehler: "Nicht gefunden" }));
 
   if (k.webDir && existsSync(k.webDir)) {
-    await app.register(fastifyStatic, { root: k.webDir, index: ["index.html"], maxAge: "1h" });
-    app.setNotFoundHandler((_req, reply) => reply.sendFile("index.html"));
+    // index.html nie zwischenspeichern (sonst sehen Nutzer nach einem Update die alte App);
+    // Dateien unter assets/ tragen einen Hash im Namen und dürfen dauerhaft im Cache bleiben
+    await app.register(fastifyStatic, {
+      root: k.webDir, index: ["index.html"], cacheControl: false,
+      setHeaders: (res: { header(k: string, v: string): unknown }, pfad: string) => res.header("cache-control",
+        pfad.endsWith(".html") ? "no-cache" : /[\\/]assets[\\/]/.test(pfad) ? "public, max-age=31536000, immutable" : "public, max-age=3600")
+    });
+    app.setNotFoundHandler((_req, reply) => reply.header("cache-control", "no-cache").sendFile("index.html"));
   }
   return app;
 }

@@ -1,0 +1,15 @@
+{
+  "name": "@voss/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop-App (Tauri) für Voss AI Procurement: verbindet sich mit dem Server des Unternehmens oder startet die Offline-Demo",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon ../web/public/icons/icon.svg -o src-tauri/icons"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

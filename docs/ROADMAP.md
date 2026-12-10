@@ -39,4 +39,8 @@ Entscheid (Dezember 2026): **zuerst Web-App (SaaS) mit Server, danach Desktop-Ap
 - ✓ Sicherung und Wiederherstellung (Skripte, in der CI gegen PostgreSQL 17 getestet), Health-Check mit Datenbank, Betriebshandbuch.
 - ✓ Grundlagen Datenschutz (revDSG/DSGVO) und Sicherheitsmassnahmen dokumentiert ([DATENSCHUTZ.md](DATENSCHUTZ.md), [SICHERHEIT.md](SICHERHEIT.md), [BETRIEB.md](BETRIEB.md)).
 - Offen, braucht Entscheid oder Konto von Voss: Hosting-Anbieter in der Schweiz, Anthropic-Konto und Vertragsbedingungen, rechtliche Prüfung von AVV, AGB und Datenschutzerklärung, Penetrationstest, Preismodell.
-- Danach: Desktop-App (Tauri) aus dem Web-Code, Passwort-Reset per E-Mail, SSO (Microsoft Entra ID).
+- Danach: Passwort-Reset per E-Mail, SSO (Microsoft Entra ID).
+
+## Desktop-App ✓
+- Tauri-Hülle für Windows, macOS, Linux aus demselben Web-Code: Serverwahl oder Offline-Demo, Menü, Downloads, Drucken ([DESKTOP.md](DESKTOP.md)).
+- Offen, braucht Konto von Voss: Apple Developer Program und Windows-Code-Signing-Zertifikat für signierte Installer.
