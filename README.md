@@ -20,6 +20,14 @@ Grundlage ist das **Cockpit 2.0**. Ziel ist ein marktreifes Produkt: zuerst als 
 - **Empfehlungen mit Quellen**: Die Freigabe zeigt, worauf die Empfehlung beruht (Preisspiegel, Bewertung, Bieterliste, Modell, Regelwerk) und wie sicher sie ist.
 - **Gestaltung**: heller Standard und dunkler Modus, eine Akzentfarbe, Schrift Inter (lokal ausgeliefert, kein externer Abruf), dezente Bewegung, die bei „Bewegung reduzieren“ entfällt. Im Gebäudemodell leuchtet ein Paket beim Überfahren der Legende auf.
 
+## Kundenalltag: Einrichtung, Hilfe, Support, Status
+
+- **Geführte Einrichtung** (`#/start`): Firmendaten, Team einladen (Startpasswort, das bei der ersten Anmeldung ersetzt werden muss), erstes Projekt mit BKP-Paketen, Rollen und Freigabestufen prüfen. Neue Firmen ohne Projekt starten direkt dort; die Seitenleiste zeigt den Stand, bis alles erledigt ist.
+- **Hilfe-Center** (`#/hilfe`, Taste `?`): Artikel mit Kategorien und Suche, auch offline und in der Desktop-App. **Produkt-Tour** durch die Bereiche, beim ersten Besuch einmal angeboten.
+- **Support-Anfrage** (`#/support`): geht im Firmenbetrieb direkt an den Server (Ticket-Eingang), mit Stand und Antwort in der App; das Betriebsteam bearbeitet sie per Kommandozeile.
+- **Status** (`#/status`, öffentlich `GET /api/status`): Gerät, Server, Datenbank und KI live geprüft.
+- Kontaktangaben über `SUPPORT_EMAIL`, `SUPPORT_TELEFON`, `SUPPORT_ZEITEN`, `STATUS_URL`, sonst Platzhalter. Service-Zusagen nur als **Entwurf**: [docs/SLA-ENTWURF.md](docs/SLA-ENTWURF.md). Details: [docs/SUPPORT.md](docs/SUPPORT.md).
+
 ## KI-Agenten
 
 | Agent | Aufgabe |
@@ -92,6 +100,8 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `COOKIE_SECURE` | `1` hinter HTTPS (Standard in Produktion) |
 | `TRUST_PROXY` | `1`, wenn ein eigener Reverse-Proxy (TLS) davor steht, damit die Login-Bremse die echte IP sieht |
 | `LOGIN_LIMIT` | Anmeldeversuche pro Minute und IP (Standard 10) |
+| `APP_URL` | öffentliche Adresse der App, z. B. `https://app.voss.ai`. Grundlage für Passkeys (Face ID, Fingerabdruck); ohne Angabe aus der Anfrage abgeleitet |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_KONTAKT` | Schlüssel für Push-Mitteilungen aufs Handy (`npx web-push generate-vapid-keys`). Ohne Angabe erzeugt der Server sie einmalig und legt sie in der Datenbank ab |
 | `ANTHROPIC_API_KEY` | schaltet die KI-Agenten und „Frag das Projekt“ über Claude ein (ohne: regelbasiert bzw. berechnet). Nur als Umgebungsvariable beim Hosting setzen, nie ins Repository |
 | `KI_MODELL` | anderes Claude-Modell, Standard `claude-opus-5-5` |
 | `KI` | `simulation` schaltet die KI trotz Schlüssel ab |
@@ -99,10 +109,11 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `APP_URL` | Adresse der Web-App für Links in E-Mails |
 | `SIMAP` | `demo` zeigt fiktive Ausschreibungen statt simap.ch (Standard: live, der Server braucht Zugriff auf www.simap.ch) |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
+| `SUPPORT_EMAIL`, `SUPPORT_TELEFON`, `SUPPORT_ZEITEN`, `STATUS_URL` | Kontaktangaben im Hilfe-Center und Link zur öffentlichen Statusseite (ohne: Platzhalter) |
 
 Sicherheit: Zwei-Faktor-Anmeldung (Authenticator-App, je Mandant als Pflicht einstellbar), Passwort-Reset durch die Administration mit Einmal-Passwort, Datenexport je Mandant, Prüfprotokoll als CSV. Details: [docs/SICHERHEIT.md](docs/SICHERHEIT.md), [docs/DATENSCHUTZ.md](docs/DATENSCHUTZ.md), Betrieb mit Sicherung, Wiederherstellung und Notfällen: [docs/BETRIEB.md](docs/BETRIEB.md).
 
-Kommandozeile (`npm run cli -w @voss/api -- …`): `migrate`, `seed-demo`, `mandant-anlegen`, `pruefen` (Prüfprotokoll aller Mandanten), `passwort-zuruecksetzen`, `mandant-loeschen`, `aufraeumen`. Sicherung: `scripts/backup.sh`, `scripts/restore.sh`.
+Kommandozeile (`npm run cli -w @voss/api -- …`): `migrate`, `seed-demo`, `mandant-anlegen`, `pruefen` (Prüfprotokoll aller Mandanten), `passwort-zuruecksetzen`, `mandant-loeschen`, `aufraeumen`, `tickets` und `ticket` (Support-Eingang, siehe [docs/SUPPORT.md](docs/SUPPORT.md)). Sicherung: `scripts/backup.sh`, `scripts/restore.sh`.
 
 Einen Kunden-Mandanten anlegen:
 

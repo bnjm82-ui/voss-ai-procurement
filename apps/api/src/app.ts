@@ -12,11 +12,14 @@ import type { Db } from "./db/index.js";
 import { apiRouten } from "./routes/api.js";
 import { authRouten } from "./routes/auth.js";
 import { kiRouten } from "./routes/ki.js";
+import { kundenalltagRouten } from "./routes/kundenalltag.js";
 import { projektRouten } from "./routes/projekte.js";
 import { erstelleKi, type KiDienst } from "./ki/dienst.js";
 import { schnittstellenRouten } from "./routes/schnittstellen.js";
 import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstellen/mail.js";
 import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
+import { erstellePush, type PushDienst } from "./push.js";
+import { handyRouten } from "./routes/handy.js";
 
 export interface Konfig {
   db: Db;
@@ -33,19 +36,22 @@ export interface Konfig {
   vertraueProxy?: boolean;
   /** Mailserver für Benachrichtigungen (Standard: keiner, Mails nur im Postausgang) */
   mail?: MailVersand;
-  /** Adresse der Web-App für Links in E-Mails */
-  appUrl?: string;
   /** Quelle für öffentliche Ausschreibungen (Standard: Demo-Daten) */
   simap?: SimapQuelle;
+  /** Öffentliche Adresse der App (z. B. https://app.voss.ai): Grundlage für Passkeys; ohne Angabe aus der Anfrage abgeleitet */
+  appUrl?: string;
+  /** Push-Mitteilungen (Standard: Web Push mit VAPID) */
+  push?: PushDienst;
 }
 
 declare module "fastify" {
   interface FastifyRequest { benutzer: Benutzer | null; }
-  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; mail: Benachrichtigung; simap: SimapQuelle; }
+  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; push: PushDienst; mail: Benachrichtigung; simap: SimapQuelle; }
 }
 
 export class Fehler extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  /** zusatz: weitere Felder in der Antwort, z. B. die Passkey-Herausforderung bei einer verlangten Bestätigung */
+  constructor(public status: number, message: string, public zusatz?: Record<string, unknown>) { super(message); }
 }
 
 export function erfordere(req: FastifyRequest, recht?: Recht): Benutzer {
@@ -65,6 +71,7 @@ export async function baueApp(k: Konfig) {
   app.decorate("ki", k.ki ?? erstelleKi());
   app.decorate("mail", new Benachrichtigung(k.db, k.mail ?? ohneVersand(), k.appUrl ?? ""));
   app.decorate("simap", k.simap ?? simapDemo());
+  app.decorate("push", k.push ?? erstellePush(k.db));
   app.decorateRequest("benutzer", null);
 
   await app.register(helmet, {
@@ -96,7 +103,7 @@ export async function baueApp(k: Konfig) {
   });
 
   app.setErrorHandler((err: unknown, req: FastifyRequest, reply: FastifyReply) => {
-    if (err instanceof Fehler) return reply.code(err.status).send({ fehler: err.message, ...("fehler" in err ? { details: (err as { fehler: unknown }).fehler } : {}) });
+    if (err instanceof Fehler) return reply.code(err.status).send({ fehler: err.message, ...err.zusatz, ...("fehler" in err ? { details: (err as { fehler: unknown }).fehler } : {}) });
     if (err instanceof ZodError) return reply.code(400).send({ fehler: "Ungültige Eingabe", details: err.issues.map(i => ({ feld: i.path.join("."), text: i.message })) });
     const e = err as { statusCode?: number; message?: string };
     if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ fehler: e.message });
@@ -109,6 +116,8 @@ export async function baueApp(k: Konfig) {
   await app.register(kiRouten, { prefix: "/api" });
   await app.register(projektRouten, { prefix: "/api" });
   await app.register(schnittstellenRouten, { prefix: "/api" });
+  await app.register(kundenalltagRouten, { prefix: "/api" });
+  await app.register(handyRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }

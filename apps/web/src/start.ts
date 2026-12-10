@@ -16,16 +16,21 @@ import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
 import { installiereIfc } from "./ifc";
+import { einrichtungEigenstaendig } from "./kundenalltag/einrichtung";
 
 const w = window as unknown as Record<string, unknown>;
 
-async function ladeAnsichten() {
+async function ladeAnsichten(ich?: Ich) {
   // Reihenfolge wie in Cockpit 2.0; die Ansichten lesen beim Laden die globalen Objekte
   await import("./legacy/bim.js");
   installiereIfc();
   await import("./legacy/i18n.js");
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();
+  const handy = await import("./handy");
+  handy.installiere(ich);
+  // Als Handy-App gestartet: direkt in die Freigaben
+  if (handy.startInFreigaben()) w.VSTART = "freigaben";
   await import("./legacy/app.js");
 }
 
@@ -60,7 +65,8 @@ export async function starte() {
   }
   if (!pflichtSchritte(ich)) return;
   const projekte = await api<ProjektKurz[]>("GET", "/api/projekte");
-  if (!projekte.length) { ersterStart(ich); return; }
+  // Neue Firma ohne Projekt: die Administration startet mit der geführten Einrichtung
+  if (!projekte.length) { if (ich.rechte.benutzer) einrichtungEigenstaendig(ich); else ersterStart(ich); return; }
   const projekt = waehleProjekt(projekte), pid = projekt.id;
   const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean } }>("GET", `/api/projekte/${pid}/cockpit`);
   if (!d.P.length) { ersterStart(ich, projekt, projekte); return; }
@@ -72,7 +78,7 @@ export async function starte() {
   const VE = createEngine(VD, store);
   Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });
   Object.assign(VE.state.regeln, d.regelwerk.regeln);
-  Object.assign(w, { VD, VSTORE: store, VE });
-  await ladeAnsichten();
+  Object.assign(w, { VD, VSTORE: store, VE, VPROJEKT: pid });
+  await ladeAnsichten(ich);
   verbinde({ ich, projekte, projektId: pid, entscheide: d.entscheide, angebote: d.angebote, analysen: d.analysen, kiAktiv: d.ki.aktiv });
 }

@@ -10,7 +10,7 @@ function fehler(page: Page) {
   return errs;
 }
 
-const ANSICHTEN = ["home", "flow", "port", "bieter", "bim", "kpi", "data"];
+const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "kpi", "data"];
 
 for (const v of ANSICHTEN) {
   test(`Ansicht ${v} lädt ohne Fehler`, async ({ page }) => {
@@ -150,4 +150,95 @@ test.describe("Handy-App (PWA)", () => {
     await expect(page.locator("#view")).not.toBeEmpty();
     await context.setOffline(false);
   });
+});
+
+test.describe("Hilfe & Support", () => {
+  test("Hilfe-Center: Suche, Artikel, Status und Support in der Offline-Demo", async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await expect(page.locator('#nav a[href="#/hilfe"]')).toContainText("Hilfe & Support");
+    await page.locator("#hsuche").fill("Prüfprotokoll");
+    await expect(page.locator("#htreffer .hl-art").first()).toContainText("Das Prüfprotokoll");
+    await page.locator("#hsuche").fill("gibtesnicht");
+    await expect(page.locator("#htreffer")).toContainText("Nichts gefunden");
+    // Funktionen des Firmenbetriebs erscheinen in der Demo nicht in der Liste
+    await page.locator("#hsuche").fill("");
+    await expect(page.locator('#htreffer a[href="#/hilfe?a=einrichtung"]')).toHaveCount(0);
+    await page.goto("/#/hilfe?a=sla");
+    await expect(page.locator(".entwurf")).toContainText("Entwurf, nicht verbindlich");
+    await page.goto("/#/status");
+    await expect(page.locator("#stliste")).toContainText("Offline-Demo");
+    await page.goto("/#/support");
+    await expect(page.locator("#view")).toContainText("In der Offline-Demo werden keine Anfragen verschickt");
+    await expect(page.locator("#view .kontakt").first()).toContainText("Support-E-Mail folgt");
+    expect(errs).toEqual([]);
+  });
+
+  test("Produkt-Tour führt durch die Bereiche und lässt sich mit Esc beenden", async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await page.locator(".hl-seite [data-tour]").click();
+    await expect(page.locator(".vt-karte h3")).toHaveText("Übersicht");
+    await expect(page.locator(".vt-karte")).toContainText("1 von");
+    await page.locator(".vt-karte").getByRole("button", { name: "Weiter" }).click();
+    await expect(page.locator(".vt-karte h3")).toHaveText("Live-Ablauf");
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator(".vt-karte h3")).toHaveText("Übersicht");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".vt-tour")).toHaveCount(0);
+    expect(errs).toEqual([]);
+  });
+
+  test("Hilfe und Tour funktionieren auf dem Handy", async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(); const errs = fehler(page);
+    await page.goto("/#/hilfe");
+    await expect(page.locator("#hsuche")).toBeVisible();
+    await page.locator(".hl-seite [data-tour]").click();
+    await expect(page.locator(".vt-karte")).toBeVisible();
+    const k = await page.locator(".vt-karte").boundingBox();
+    expect(k!.x).toBeGreaterThanOrEqual(0);
+    expect(k!.x + k!.width).toBeLessThanOrEqual(390);
+    await page.locator(".vt-karte").getByRole("button", { name: "Beenden" }).click();
+    await ctx.close();
+    expect(errs).toEqual([]);
+  });
+});
+
+test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bestätigung, Ablehnen nur mit Begründung", async ({ page }) => {
+  const errs = fehler(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#/freigaben");
+  await expect(page.locator(".hb-oben h2")).toContainText("Freigaben warten auf Sie");
+  // Einkauf darf nur Stufe A
+  await page.locator("#hb-rolle").selectOption("einkauf");
+  await page.locator("[data-f=alle]").click();
+  await expect(page.locator(".hb-karte").filter({ hasText: "Stufe C" }).first()).toContainText("darf hier nicht entscheiden");
+  await page.locator("#hb-rolle").selectOption("geschaeftsleitung");
+  await page.locator("[data-f=mir]").click();
+  const erste = page.locator(".hb-karte").first(), bkp = (await erste.locator(".hb-titel b").innerText()).match(/BKP (\S+)/)![1]!;
+  await erste.locator("[data-art=freigabe]").click();
+  await page.locator(".hb-sheet button.ok").click();
+  await page.locator(".hb-sheet [data-pk]").click();
+  await expect(page.locator(".toast").filter({ hasText: `BKP ${bkp} freigegeben` })).toBeVisible();
+  await page.locator("[data-f=erledigt]").click();
+  await expect(page.locator(".hb-liste")).toContainText(`BKP ${bkp} freigegeben`);
+  await expect(page.locator(".hb-liste")).toContainText("Face ID / Fingerabdruck (Simulation)");
+  // Ablehnen: Begründung ist Pflicht
+  await page.locator("[data-f=mir]").click();
+  await page.locator(".hb-karte").first().locator("[data-art=ablehnen]").click();
+  await page.locator(".hb-sheet button.bad").click();
+  await expect(page.locator(".hb-sheet")).toBeVisible();
+  await page.locator(".hb-sheet textarea").fill("Preis zu hoch");
+  await page.locator(".hb-sheet button.bad").click();
+  await page.locator(".hb-sheet [data-pk]").click();
+  await expect(page.locator(".toast").last()).toContainText("Abgelehnt");
+  // Entscheid ist im Cockpit (Live-Ablauf) sichtbar
+  await page.goto(`/#/flow?k=${bkp}&s=2&ran=1`);
+  await expect(page.locator("#view")).toContainText("per Handy, Demo");
+  // Push-Mitteilung simuliert
+  await page.goto("/#/freigaben");
+  await page.locator("#hb-pushdemo").click();
+  await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
+  expect(errs).toEqual([]);
 });

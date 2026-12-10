@@ -42,6 +42,24 @@ self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("voss-") && n !== CACHE).map(n => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
+// Push-Mitteilungen (Serverbetrieb): neue Freigabe wartet. Antippen öffnet die Freigabe in der App.
+self.addEventListener("push", e => {
+  let n = {};
+  try { n = e.data ? e.data.json() : {}; } catch { n = { text: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(n.titel || "Voss AI", {
+    body: n.text || "Eine Freigabe wartet auf Sie.", tag: n.tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    data: { url: n.url || "#/freigaben" }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const ziel = new URL("./" + ((e.notification.data && e.notification.data.url) || "#/freigaben"), self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(fenster => {
+    const f = fenster.find(c => c.url.startsWith(self.registration.scope));
+    if (f) { f.postMessage({ typ: "oeffne", url: ziel }); return f.focus(); }
+    return self.clients.openWindow(ziel);
+  }));
+});
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   // Server-Schnittstelle und fremde Adressen nie aus dem Speicher bedienen (Anmeldung, Projektdaten)

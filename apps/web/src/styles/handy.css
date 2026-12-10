@@ -1,0 +1,80 @@
+/* Freigaben per Handy: Eingang, Karten, Entscheid- und Bestätigungsfenster (mobil zuerst, auf dem Desktop als schmale Spalte) */
+.hb{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.hb-oben{display:flex;flex-direction:column;gap:12px}
+.hb-oben h2{margin:0;font-size:22px;letter-spacing:-.01em}
+.hb-oben .sub{margin:4px 0 0}
+.hb-filter{align-self:flex-start;max-width:100%;overflow-x:auto}
+.hb-filter button{white-space:nowrap}
+.hb-liste{display:flex;flex-direction:column;gap:12px}
+.hb-leer{color:var(--ink2);text-align:center;padding:28px 12px}
+.hb-karte{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;transition:opacity .3s,transform .3s}
+.hb-karte.weg{opacity:0;transform:translateX(40px)}
+.hb-karte.erledigt{background:var(--s2)}
+.hb-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hb-frist{font-size:12px;color:var(--ink2)}
+.hb-frist.dringend{color:var(--warn);font-weight:600}
+.hb-titel{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.hb-titel:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+.hb-titel b{font-size:16px}
+.hb-titel small,.hb-bieter,.hb-verlauf{color:var(--ink2);font-size:13px}
+.hb-bieter,.hb-verlauf{margin:0}
+.hb-verlauf{font-style:italic}
+.hb-betrag{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hb-betrag b{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.hb-betrag .up{color:var(--ok);font-size:13px}
+.hb-betrag .dn{color:var(--bad);font-size:13px}
+.hb-det{display:none;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.hb-karte.offen .hb-det{display:flex}
+.hb-det dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+.hb-det dt{color:var(--ink2)}
+.hb-det dd{margin:0}
+.hb-det .btn{align-self:flex-start}
+.hb-u{font-size:13px}
+.hb-regeln{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+.hb-aktion{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:4px}
+.hb-aktion .btn{justify-content:center;min-height:48px;font-size:15px;font-weight:600}
+.hb-recht{margin:4px 0 0;font-size:13px;color:var(--ink2);background:var(--s2);border-radius:10px;padding:10px 12px}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.hb-geraet{display:flex;flex-direction:column;gap:2px}
+.hb-geraet h3{margin:0 0 6px}
+.hb-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hb-zeile>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hb-zeile small{color:var(--ink2);font-size:12.5px}
+.hb-zeile.hb-sub{padding-left:14px}
+.hb-zeile .sel{max-width:52%}
+.hb-knoepfe{display:flex;gap:6px}
+/* Fenster: auf dem Handy als Blatt von unten */
+.hb-sheet form{width:min(460px,100%);display:flex;flex-direction:column;gap:10px}
+.hb-sheet h3{margin:0}
+.hb-sheet .sub{margin:0}
+.hb-gross{justify-content:center;min-height:50px;font-size:15px;font-weight:600;width:100%}
+.hb-ab{background:transparent}
+.hb-code{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
+.hb-code input,.hb-code textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+.hb-code input[name=code]{letter-spacing:.3em;text-align:center;font-variant-numeric:tabular-nums}
+.hb-wahl{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.hb-wahl label{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.hb-wahl input{accent-color:var(--acc)}
+.hb-hinweis{margin:0;font-size:12px;color:var(--ink3)}
+.hb-fehler{margin:0;color:var(--bad);font-size:13px}
+.hb-oder{display:flex;align-items:center;gap:10px;color:var(--ink3);font-size:12px}
+.hb-oder::before,.hb-oder::after{content:"";flex:1;border-top:1px solid var(--line)}
+.hb-bio{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 4px;background:var(--acc-soft);color:var(--acc);transition:background .3s,color .3s}
+.hb-bio svg{width:34px;height:34px}
+.hb-bio.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);animation:hbpuls .6s ease}
+@keyframes hbpuls{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* Mitteilung (Banner) */
+.hb-push{all:unset;box-sizing:border-box;position:fixed;z-index:70;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:18px;background:color-mix(in srgb,var(--s1) 92%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line2);box-shadow:var(--sh);cursor:pointer;animation:hbrein .35s ease;transition:opacity .5s}
+.hb-push.weg{opacity:0}
+.hb-push>span:last-child{display:flex;flex-direction:column;gap:2px;font-size:13px;min-width:0}
+.hb-push small{color:var(--ink2)}
+.hb-push-ico{flex:0 0 36px;height:36px;border-radius:9px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:800}
+@keyframes hbrein{from{transform:translate(-50%,-30px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@media (max-width:700px){
+  .hb-sheet{place-items:end center;padding:0}
+  .hb-sheet form{width:100%;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  .hb-oben h2{font-size:20px}
+  .hb-zeile{flex-wrap:wrap}
+  .hb-zeile .sel{max-width:100%;width:100%}
+}

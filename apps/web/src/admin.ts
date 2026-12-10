@@ -20,7 +20,8 @@ const AKTION: Record<string, string> = {
   "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
   "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen",
   "export.erp": "Bestellungen exportiert", "schnittstellen.erp": "Export-Einstellungen geändert",
-  "ausschreibung.gemerkt": "Ausschreibung gemerkt", "ausschreibung.entfernt": "Ausschreibung entfernt"
+  "ausschreibung.gemerkt": "Ausschreibung gemerkt", "ausschreibung.entfernt": "Ausschreibung entfernt",
+  "mandant.stammdaten": "Firmendaten geändert", "einrichtung.rollen": "Rollen und Freigaben geprüft", "support.anfrage": "Support-Anfrage gestellt", "support.status": "Support-Anfrage aktualisiert"
 };
 
 function detailText(a: AuditZeile): string {
