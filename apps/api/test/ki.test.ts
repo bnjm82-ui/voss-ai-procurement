@@ -126,4 +126,40 @@ describe("Claude-Anbindung", () => {
       expect(L[0].status).toBe("abgelehnt");
     } finally { await T.close(); }
   });
+
+  it("Frag das Projekt: schickt Projektdaten als gecachten Block, protokolliert den Lauf und prüft die Quellen", async () => {
+    const parse = vi.fn().mockResolvedValue(antwort({ antwort: "Die grössten Risiken liegen bei BKP 281.", rechenweg: ["Abweichungen je Paket verglichen"], quellen: [{ art: "paket", bkp: "281", titel: "BKP 281" }, { art: "paket", bkp: "999", titel: "erfunden" }], sicherheit: 140 }));
+    const T = await testApp(new ClaudeKi({ beta: { messages: { parse } } } as any));
+    try {
+      const u = await T.als("einkauf@demo.voss.ai");
+      const r = await u.post(`/api/projekte/${T.demo.projektId}/frage`, { frage: "Wo liegen die grössten Kostenrisiken?", heute_kw: 6 });
+      expect(r.statusCode).toBe(200);
+      const a = r.json();
+      expect(a).toMatchObject({ simuliert: false, modell: "claude-opus-5-5", sicherheit: 100 });
+      expect(a.quellen.map((q: any) => q.bkp)).toEqual(["281", null]);
+      const req = parse.mock.calls[0]![0];
+      expect(req.output_config).toMatchObject({ effort: "medium" });
+      expect(req.messages[0].content[0].cache_control).toEqual({ type: "ephemeral" });
+      const daten = JSON.parse(req.messages[0].content[0].text.replace(/^<projektdaten>\n|\n<\/projektdaten>$/g, ""));
+      expect(daten.stand.heute_kw).toBe(6);
+      expect(daten.pakete.length).toBeGreaterThan(20);
+      expect(daten.pakete[0]).toHaveProperty("freigabestufe");
+      expect(req.messages[0].content[1].text).toContain("grössten Kostenrisiken");
+      const L = (await (await T.als("gl@demo.voss.ai")).get("/api/ki/laeufe")).json();
+      expect(L[0]).toMatchObject({ art: "frage", status: "ok", bkp: null });
+      const audit = (await (await T.als("gl@demo.voss.ai")).get("/api/audit")).json();
+      expect(audit.eintraege.map((e: any) => e.aktion)).toContain("ki.frage");
+    } finally { await T.close(); }
+  });
+});
+
+describe("Frag das Projekt ohne KI-Zugang", () => {
+  it("meldet 503, damit die Oberfläche selbst rechnet; leere Fragen werden abgewiesen", async () => {
+    const T = await testApp();
+    try {
+      const u = await T.als("gl@demo.voss.ai");
+      expect((await u.post(`/api/projekte/${T.demo.projektId}/frage`, { frage: "Wie steht das Budget?" })).statusCode).toBe(503);
+      expect((await u.post(`/api/projekte/${T.demo.projektId}/frage`, { frage: "" })).statusCode).toBe(400);
+    } finally { await T.close(); }
+  });
 });

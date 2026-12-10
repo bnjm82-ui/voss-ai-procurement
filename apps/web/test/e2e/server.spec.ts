@@ -211,3 +211,26 @@ test("Zwei-Faktor-Anmeldung einrichten und damit anmelden", async ({ page, brows
   await ctx.close();
   expect(errs).toEqual([]);
 });
+
+test("Frag das Projekt: mit KI-Zugang antwortet Claude, bei Ausfall rechnet die Oberfläche selbst", async ({ page }) => {
+  const errs = fehler(page);
+  // KI-Zugang vortäuschen: Cockpit meldet aktive KI, die Frage-Schnittstelle antwortet erst wie Claude, dann mit Fehler
+  await page.route("**/api/projekte/*/cockpit", async r => { const res = await r.fetch(); const j = await res.json(); j.ki.aktiv = true; await r.fulfill({ status: res.status(), json: j }); });
+  let n = 0;
+  await page.route("**/api/projekte/*/frage", r => ++n === 1
+    ? r.fulfill({ json: { antwort: "Das grösste Kostenrisiko liegt bei **BKP 221 Fenster**.", rechenweg: ["Abweichungen je Paket verglichen"], quellen: [{ art: "paket", bkp: "221", titel: "BKP 221 Fenster" }], sicherheit: 82, modell: "claude-opus-5-5", simuliert: false } })
+    : r.fulfill({ status: 502, json: { fehler: "KI-Dienst nicht erreichbar (529)" } }));
+  await login(page, "einkauf@demo.voss.ai");
+  await page.locator(".top .askbtn").click();
+  await expect(page.locator(".askfoot")).toContainText("Claude antwortet nur aus den Projektdaten");
+  await page.locator("#askq").fill("Wo liegt das grösste Kostenrisiko?");
+  await page.locator("#askq").press("Enter");
+  await expect(page.locator("#atext b")).toHaveText("BKP 221 Fenster", { timeout: 8000 });
+  await expect(page.locator(".ans .herkunft")).toContainText("Claude (claude-opus-5-5)");
+  await expect(page.locator(".ans .meta a.chip")).toHaveAttribute("href", "#/flow?k=221&s=1&ran=1");
+  await page.locator("#askq").fill("Was ist mit BKP 221?");
+  await page.locator("#askq").press("Enter");
+  await expect(page.locator(".ans .herkunft")).toContainText("aus den Projektdaten berechnet", { timeout: 8000 });
+  await expect(page.locator("#atext")).toContainText("BKP 221");
+  expect(errs.filter(e => !/status of 502/.test(e))).toEqual([]);
+});

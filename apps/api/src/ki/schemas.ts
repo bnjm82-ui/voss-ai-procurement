@@ -38,3 +38,15 @@ export const Analyse = z.object({
   rueckfragen: z.array(z.object({ bieter: z.string(), frage: z.string() })).describe("Fragen zur Klärung an einzelne Bieter vor der Vergabe")
 });
 export type Analyse = z.infer<typeof Analyse>;
+
+export const ProjektAntwort = z.object({
+  antwort: z.string().describe("Antwort auf die Frage in zwei bis fünf Sätzen, mit konkreten Zahlen (CHF, %, KW) aus den Projektdaten"),
+  rechenweg: z.array(z.string()).describe("Zwei bis fünf kurze Schritte, wie die Antwort aus den Daten hergeleitet wurde"),
+  quellen: z.array(z.object({
+    art: z.enum(["paket", "portfolio", "freigabe", "mittelabfluss", "regelwerk", "modell"]).describe("Art der verwendeten Daten"),
+    bkp: z.string().nullable().describe("BKP-Nummer, wenn sich die Quelle auf ein Paket bezieht"),
+    titel: z.string().describe("Kurze Bezeichnung der Quelle, z. B. „BKP 281 Bodenbeläge“")
+  })).describe("Die Daten, auf die sich die Antwort stützt"),
+  sicherheit: z.number().describe("Wie gut die Projektdaten die Antwort stützen, 0 bis 100. Unter 50, wenn die Daten die Frage nur teilweise beantworten")
+});
+export type ProjektAntwort = z.infer<typeof ProjektAntwort>;

@@ -1,13 +1,35 @@
 /**
  * "Frag das Projekt": Fragen in Alltagssprache an die Projektdaten.
  * Jede Antwort zeigt, wie sie zustande kam (Rechenweg) und woher die Zahlen stammen (Quellen mit Link).
- * In der Demo werden die Antworten aus den Projektdaten berechnet; entschieden wird immer durch Menschen.
+ * In der Demo werden die Antworten aus den Projektdaten berechnet. Im Serverbetrieb mit KI-Zugang beantwortet Claude die Frage
+ * aus den Projektdaten des Servers; fällt die KI aus, rechnet die Oberfläche die Antwort wie in der Demo selbst. Entschieden wird immer durch Menschen.
  */
 import { ico } from "./icons";
 import { HEUTE, VD, VE, esc, fmt, lage, mittelabfluss } from "./kennzahlen";
 
 type Quelle = [string, string];
-interface Antwort { a: string; why: string[]; q: Quelle[]; conf: number; acts?: Quelle[] }
+interface Antwort { a: string; why: string[]; q: Quelle[]; conf: number; acts?: Quelle[]; von?: string }
+
+/** Antwort der KI auf dem Server (POST /api/projekte/:pid/frage) */
+export interface ServerAntwort { antwort: string; rechenweg: string[]; quellen: { art: string; bkp: string | null; titel: string }[]; sicherheit: number; modell: string }
+type ServerFrage = (frage: string) => Promise<ServerAntwort>;
+let serverFrage: ServerFrage | null = null;
+/** Im Serverbetrieb mit aktiver KI gesetzt: Fragen gehen an Claude, mit Rückfall auf die berechneten Antworten. */
+export function setzeServerFrage(f: ServerFrage | null) { serverFrage = f; }
+
+const ZIEL: Record<string, (bkp: string | null) => string> = {
+  paket: k => k ? `flow?k=${k}&s=1&ran=1` : "port", freigabe: k => k ? `flow?k=${k}&s=2&ran=1` : "kpi",
+  portfolio: () => "port", mittelabfluss: () => "home?rolle=investor", regelwerk: () => "kpi", modell: () => "bim"
+};
+/** Text der KI sicher darstellen: alles escapen, nur **fett** und Zeilenumbrüche übernehmen. */
+const ausKi = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n+/g, "<br>");
+
+function vonServer(r: ServerAntwort): Antwort {
+  const q = new Map<string, string>();
+  for (const x of r.quellen) { const z = (ZIEL[x.art] ?? ZIEL.portfolio!)(x.bkp); if (!q.has(z)) q.set(z, x.titel); }
+  const frei = r.quellen.find(x => x.art === "freigabe" && x.bkp);
+  return { a: ausKi(r.antwort), why: r.rechenweg, q: [...q].slice(0, 5), conf: r.sicherheit, acts: frei ? [[`flow?k=${frei.bkp}&s=2&ran=1`, `BKP ${frei.bkp} zur Freigabe`]] : [], von: `Claude (${r.modell})` };
+}
 
 const VORSCHLAEGE: Record<string, string[]> = {
   investor: ["Wie stabil sind die Kosten?", "Wann fliesst wie viel Geld ab?", "Welche Risiken gibt es?", "Wie ist die Governance geregelt?"],
@@ -115,7 +137,7 @@ export function oeffneFrage(start = "") {
   ov.innerHTML = `<div class="askbox" role="dialog" aria-modal="true" aria-label="Frag das Projekt">
     <form class="askin">${ico("ki")}<input id="askq" autocomplete="off" placeholder="Frag das Projekt …" aria-label="Frage an das Projekt"><span class="kbd">Esc</span></form>
     <div class="askbody" id="askbody"><h4>Vorschläge</h4><div class="asksug">${[...new Set([...(VORSCHLAEGE[rolle] ?? []), "Was ist mit BKP 221?", "Wie ist die Governance geregelt?"])].map(q => `<button class="qchip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>
-    <div class="askfoot"><span>${ico("lock")} Antworten aus den Projektdaten berechnet, mit Rechenweg und Quellen</span><span style="margin-left:auto">Entscheide treffen Menschen</span></div></div>`;
+    <div class="askfoot"><span>${ico("lock")} ${serverFrage ? "Claude antwortet nur aus den Projektdaten, mit Rechenweg und Quellen" : "Antworten aus den Projektdaten berechnet, mit Rechenweg und Quellen"}</span><span style="margin-left:auto">Entscheide treffen Menschen</span></div></div>`;
   document.body.appendChild(ov);
   offen = ov;
   const inp = ov.querySelector<HTMLInputElement>("#askq")!, body = ov.querySelector<HTMLElement>("#askbody")!;
@@ -133,15 +155,23 @@ export function oeffneFrage(start = "") {
 
   let lauf = 0;
   function frage(text: string) {
-    const id = ++lauf, A = beantworte(text), P = VD().P.length, sofort = document.body.classList.contains("shot") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const schritte = [`Frage verstanden`, `${P} BKP-Pakete und Angebote gelesen`, `Regelwerk und Fristen angewendet`, `Antwort mit Quellen zusammengestellt`];
+    const id = ++lauf, P = VD().P.length, sofort = document.body.classList.contains("shot") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const schritte = serverFrage
+      ? [`Frage verstanden`, `${P} BKP-Pakete, Angebote und Entscheide zusammengestellt`, `Claude wertet die Projektdaten aus`, `Antwort mit Quellen zusammengestellt`]
+      : [`Frage verstanden`, `${P} BKP-Pakete und Angebote gelesen`, `Regelwerk und Fristen angewendet`, `Antwort mit Quellen zusammengestellt`];
     body.innerHTML = `<div class="ans"><div class="q">${esc(text)}</div><div class="thinking">${schritte.map((s, i) => `<div style="animation-delay:${i * 0.18}s"><span class="spin"></span>${s}</div>`).join("")}</div></div>`;
-    const fertig = () => {
+    const t0 = Date.now();
+    const holen: Promise<Antwort> = serverFrage
+      ? serverFrage(text).then(vonServer, (e: unknown) => ({ ...beantworte(text), von: `aus den Projektdaten berechnet, weil die KI nicht antwortete${e instanceof Error && e.message ? ` (${e.message})` : ""}` }))
+      : Promise.resolve(beantworte(text));
+    holen.then(A => { if (sofort) fertig(A); else setTimeout(() => fertig(A), Math.max(0, 900 - (Date.now() - t0))); });
+    function fertig(A: Antwort) {
       if (id !== lauf || !offen) return;
       const conf = A.conf ? `<span class="conf">Sicherheit <span class="m"><i style="width:${A.conf}%"></i></span>${A.conf} %</span>` : "";
       body.innerHTML = `<div class="ans"><div class="q">${esc(text)}</div><div class="a" id="atext"></div>
         <div class="why"><b style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)">So bin ich darauf gekommen</b><ol>${A.why.map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>
         <div class="meta"><span>Quellen:</span>${A.q.map(q => `<a class="chip" href="#/${q[0]}">${esc(q[1])}</a>`).join("")}<span style="margin-left:auto">${conf}</span></div>
+        ${A.von ? `<div class="herkunft">${ico("ki")} Antwort: ${esc(A.von)}</div>` : ""}
         ${A.acts?.length ? `<div class="acts">${A.acts.map(q => `<a class="btn sm pri" href="#/${q[0]}">${esc(q[1])} ${ico("arrow")}</a>`).join("")}</div>` : ""}</div>`;
       const at = body.querySelector<HTMLElement>("#atext")!;
       if (sofort) { at.innerHTML = A.a; return; }
@@ -149,8 +179,7 @@ export function oeffneFrage(start = "") {
       const teile = A.a.match(/<[^>]+>|[^<\s]+\s*|\s+/g) ?? [A.a]; let i = 0, out = "";
       const tick = () => { if (id !== lauf || !at.isConnected) return; const n = Math.min(teile.length, i + 3); for (; i < n; i++) out += teile[i]; at.innerHTML = out + (i < teile.length ? '<span class="caret"></span>' : ""); if (i < teile.length) setTimeout(tick, 28); };
       tick();
-    };
-    if (sofort) fertig(); else setTimeout(fertig, 900);
+    }
   }
 }
 
