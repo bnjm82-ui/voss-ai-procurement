@@ -192,8 +192,8 @@ export async function apiRouten(app: FastifyInstance) {
   app.get("/mandant/export", async (req, reply) => {
     const b = erfordere(req, "benutzer.verwalten");
     const m = [b.mandant_id];
-    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit] = await Promise.all([
-      db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht FROM mandant WHERE id = $1", m),
+    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support] = await Promise.all([
+      db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht, stammdaten FROM mandant WHERE id = $1", m),
       db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
       db.query("SELECT * FROM regelwerk WHERE mandant_id = $1", m),
       db.query("SELECT * FROM projekt WHERE mandant_id = $1 ORDER BY erstellt_am", m),
@@ -203,12 +203,13 @@ export async function apiRouten(app: FastifyInstance) {
       db.query("SELECT * FROM entscheid WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM angebot WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM ki_lauf WHERE mandant_id = $1 ORDER BY erstellt_am", m),
-      db.query("SELECT * FROM audit_log WHERE mandant_id = $1 ORDER BY id", m)
+      db.query("SELECT * FROM audit_log WHERE mandant_id = $1 ORDER BY id", m),
+      db.query("SELECT * FROM support_ticket WHERE mandant_id = $1 ORDER BY erstellt_am", m)
     ]);
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
     const datum = new Date().toISOString().slice(0, 10);
     return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
-      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit });
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support });
   });
 
   /* ---------- Benutzerverwaltung ---------- */

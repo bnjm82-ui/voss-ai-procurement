@@ -18,7 +18,8 @@ const AKTION: Record<string, string> = {
   "2fa.aktiviert": "Zwei-Faktor eingerichtet", "2fa.deaktiviert": "Zwei-Faktor ausgeschaltet", "2fa.zurueckgesetzt": "Zwei-Faktor zurückgesetzt",
   "passwort.zurueckgesetzt": "Passwort zurückgesetzt", "mandant.geaendert": "Mandant geändert", "mandant.exportiert": "Datenexport",
   "projekt.angelegt": "Projekt angelegt", "pakete.importiert": "BKP-Pakete importiert",
-  "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen"
+  "benutzer.angelegt": "Benutzer angelegt", "benutzer.geaendert": "Benutzer geändert", "mandant.angelegt": "Mandant angelegt", "demo.geladen": "Demodaten geladen",
+  "mandant.stammdaten": "Firmendaten geändert", "einrichtung.rollen": "Rollen und Freigaben geprüft", "support.anfrage": "Support-Anfrage gestellt", "support.status": "Support-Anfrage aktualisiert"
 };
 
 function detailText(a: AuditZeile): string {

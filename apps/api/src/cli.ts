@@ -1,4 +1,4 @@
-/** Verwaltungsbefehle: migrate, seed-demo, mandant-anlegen, pruefen, passwort-zuruecksetzen, mandant-loeschen, aufraeumen */
+/** Verwaltungsbefehle: migrate, seed-demo, mandant-anlegen, pruefen, passwort-zuruecksetzen, mandant-loeschen, aufraeumen, tickets, ticket */
 import { randomBytes } from "node:crypto";
 import { protokolliere, pruefeKette } from "./audit.js";
 import { hashPasswort } from "./auth/passwort.js";
@@ -52,5 +52,30 @@ try {
   } else if (cmd === "aufraeumen") {
     const r = await db.query<{ n: number }>("WITH d AS (DELETE FROM sitzung WHERE laeuft_ab_am < now() RETURNING 1) SELECT count(*)::int AS n FROM d");
     console.log(`${r[0]!.n} abgelaufene Sitzungen gelöscht.`);
-  } else console.log("Befehle: migrate | seed-demo | mandant-anlegen | pruefen | passwort-zuruecksetzen | mandant-loeschen | aufraeumen");
+  } else if (cmd === "tickets") {
+    // Support-Eingang aller Mandanten (Betriebsteam). Standard: alles, was nicht erledigt ist.
+    const [status] = args;
+    const L = await db.query<{ nummer: number; mandant: string; benutzer: string | null; email: string | null; kategorie: string; dringlichkeit: string; status: string; betreff: string; erstellt_am: string }>(
+      `SELECT t.nummer::int AS nummer, m.name AS mandant, u.name AS benutzer, u.email, t.kategorie, t.dringlichkeit, t.status, t.betreff, t.erstellt_am
+         FROM support_ticket t JOIN mandant m ON m.id = t.mandant_id LEFT JOIN benutzer u ON u.id = t.benutzer_id
+        WHERE ${status ? "t.status = $1" : "t.status <> 'erledigt'"}
+        ORDER BY CASE t.dringlichkeit WHEN 'kritisch' THEN 0 WHEN 'hoch' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, t.erstellt_am`, status ? [status] : []);
+    if (!L.length) console.log("Keine Anfragen.");
+    for (const t of L) console.log(`#${t.nummer} [${t.dringlichkeit}/${t.status}] ${new Date(t.erstellt_am).toLocaleString("de-CH")} · ${t.mandant} · ${t.benutzer ?? "?"} <${t.email ?? "?"}> · ${t.kategorie}: ${t.betreff}`);
+  } else if (cmd === "ticket") {
+    // Anfrage ansehen oder Status setzen: ticket 12 | ticket 12 beantwortet "Antworttext"
+    const [nr, status, antwort] = args;
+    if (!nr) throw new Error('Aufruf: ticket <nummer> [offen|in_bearbeitung|beantwortet|erledigt] ["Antwort an die Kundin oder den Kunden"]');
+    const [t] = await db.query<Record<string, unknown>>("SELECT t.*, t.nummer::int AS nummer, m.name AS mandant FROM support_ticket t JOIN mandant m ON m.id = t.mandant_id WHERE t.nummer = $1", [Number(nr)]);
+    if (!t) throw new Error("Anfrage nicht gefunden");
+    if (!status) console.log(JSON.stringify(t, null, 2));
+    else {
+      if (!["offen", "in_bearbeitung", "beantwortet", "erledigt"].includes(status)) throw new Error("Unbekannter Status");
+      await db.tx(async q => {
+        await q.query("UPDATE support_ticket SET status = $1, antwort = COALESCE($2, antwort), geaendert_am = now() WHERE nummer = $3", [status, antwort ?? null, Number(nr)]);
+        await protokolliere(q, { mandant_id: String(t.mandant_id), benutzer_id: null, aktion: "support.status", objekt: `#${nr}`, details: { status, durch: "Support (Kommandozeile)" } });
+      });
+      console.log(`Anfrage #${nr}: ${status}${antwort ? " (mit Antwort)" : ""}`);
+    }
+  } else console.log("Befehle: migrate | seed-demo | mandant-anlegen | pruefen | passwort-zuruecksetzen | mandant-loeschen | aufraeumen | tickets [status] | ticket <nummer> [status] [antwort]");
 } finally { await db.close(); }

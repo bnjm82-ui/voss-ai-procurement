@@ -2,6 +2,7 @@ import "./styles/app.css";
 import "@fontsource-variable/inter";
 import "./styles/produkt.css";
 import "./styles/design.css";
+import "./styles/kundenalltag.css";
 import { starte } from "./start";
 import { istDesktop } from "./desktop";
 
