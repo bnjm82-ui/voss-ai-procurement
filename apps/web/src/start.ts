@@ -12,6 +12,7 @@ import { pflichtSchritte } from "./konto";
 import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
+import { ico } from "./cockpit/icons";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
 
 const w = window as unknown as Record<string, unknown>;
@@ -21,6 +22,7 @@ async function ladeAnsichten() {
   await import("./legacy/bim.js");
   await import("./legacy/i18n.js");
   await import("./legacy/views.js");
+  (await import("./cockpit")).installiere();
   await import("./legacy/app.js");
 }
 
@@ -31,10 +33,13 @@ async function serverErreichbar(): Promise<boolean> {
 
 export async function starte() {
   w.THREE = THREE;
+  w.VICO = ico;
   if (!(await serverErreichbar())) {
     const VD = structuredClone(REFERENZSZENARIO), store = createStore();
     Object.assign(w, { VD, VSTORE: store, VE: createEngine(VD, store) });
     document.body.classList.add("offline");
+    // Offline-Demo (öffentliche Vorschau): ohne Adresse startet die Landingpage
+    w.VSTART = "landing";
     await ladeAnsichten();
     return;
   }
@@ -56,6 +61,7 @@ export async function starte() {
   const angebote: Record<string, EingelesenesAngebot[]> = {};
   for (const a of d.angebote) (angebote[a.bkp] ??= []).push({ ...a.daten, id: a.id, bieter: a.bieter_name });
   const store = createServerStore(VD, ich, pid, angebote);
+  w.VICH = ich;
   const VE = createEngine(VD, store);
   Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });
   Object.assign(VE.state.regeln, d.regelwerk.regeln);

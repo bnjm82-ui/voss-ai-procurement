@@ -1,5 +1,7 @@
 import "./styles/app.css";
+import "@fontsource-variable/inter";
 import "./styles/produkt.css";
+import "./styles/design.css";
 import { starte } from "./start";
 
 starte().catch(e => {

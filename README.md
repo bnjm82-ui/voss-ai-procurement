@@ -12,6 +12,14 @@ Grundlage ist das **Cockpit 2.0**. Ziel ist ein marktreifes Produkt: zuerst als 
 | `apps/api` | Server (Fastify): PostgreSQL, Mandanten, Login, Rollen, Freigaben, Regelwerk, Importe, Prüfprotokoll. Liefert auch die Web-App aus. |
 | `apps/web` | Cockpit-Oberfläche (Vite). Mit Server: Anmeldung und gespeicherte Daten. Ohne Server: Offline-Demo mit dem fiktiven Referenzszenario. |
 
+## Oberfläche
+
+- **Landingpage** (Offline-Demo ohne Adresse, sonst `#/landing`): erklärt das Produkt in 30 Sekunden mit einer automatisch ablaufenden Produkt-Tour, spricht Investoren und Banken, Versicherer und Institute, Bauherren und Entwickler, Architektur und Planung, GU/TU und den Einkauf einzeln an und zeigt die Vertrauenssignale.
+- **Executive-Übersicht mit Rollen**: Investor & Bank (Prognose, Mittelabfluss, Risiken, Governance), Bauherr & Entwickler, Architektur & Planung (Modell, Fristen), GU / TU & Bau (Vergabeerfolg, Durchlaufzeit), Einkauf (Freigaben, Fristen). Im Serverbetrieb folgt die Startansicht der Rolle des Benutzers; `#/home?rolle=investor` öffnet eine Ansicht direkt.
+- **KI-Lagebericht und „Frag das Projekt“** (⌘K oder `/`): Fragen in Alltagssprache zu Kosten, Risiken, Freigaben, Fristen, Mittelabfluss oder einem Paket. Jede Antwort zeigt Rechenweg, Quellen mit Link und eine Sicherheit. Die Antworten werden aus den Projektdaten berechnet.
+- **Empfehlungen mit Quellen**: Die Freigabe zeigt, worauf die Empfehlung beruht (Preisspiegel, Bewertung, Bieterliste, Modell, Regelwerk) und wie sicher sie ist.
+- **Gestaltung**: heller Standard und dunkler Modus, eine Akzentfarbe, Schrift Inter (lokal ausgeliefert, kein externer Abruf), dezente Bewegung, die bei „Bewegung reduzieren“ entfällt. Im Gebäudemodell leuchtet ein Paket beim Überfahren der Legende auf.
+
 ## KI-Agenten
 
 | Agent | Aufgabe |

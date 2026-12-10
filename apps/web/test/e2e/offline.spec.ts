@@ -53,3 +53,38 @@ test("CSV-Import: Bieterliste wird übernommen und bösartige Inhalte werden nic
   expect(await page.evaluate(() => (window as any).__xss)).toBeUndefined();
   expect(errs).toEqual([]);
 });
+
+test("Landingpage: startet ohne Adresse und führt ins Cockpit", async ({ page }) => {
+  const errs = fehler(page);
+  await page.goto("/");
+  await expect(page.locator("#landing h1")).toContainText("Bauprojekte beschaffen");
+  await expect(page.locator("#landing .tour .scene.on")).toBeVisible();
+  await page.locator("#landing .aud a[href*='rolle=investor']").first().click();
+  await expect(page.locator("#view h2")).toContainText("Kostenstabilität");
+  await expect(page.locator("body")).not.toHaveClass(/landing/);
+  expect(errs).toEqual([]);
+});
+
+for (const rolle of ["investor", "bauherr", "planer", "gu", "einkauf"]) {
+  test(`Übersicht für Rolle ${rolle} lädt ohne Fehler`, async ({ page }) => {
+    const errs = fehler(page);
+    await page.goto(`/#/home?rolle=${rolle}`);
+    await expect(page.locator(`.rollen button[data-rolle=${rolle}]`)).toHaveClass(/on/);
+    await expect(page.locator(".brief .txt")).not.toBeEmpty();
+    expect(errs).toEqual([]);
+  });
+}
+
+test("Frag das Projekt: Antwort mit Rechenweg und Quellen", async ({ page }) => {
+  const errs = fehler(page);
+  await page.goto("/#/home");
+  await page.locator(".top .askbtn").click();
+  await page.locator("#askq").fill("Was ist mit BKP 221?");
+  await page.locator("#askq").press("Enter");
+  await expect(page.locator("#atext")).toContainText("BKP 221", { timeout: 5000 });
+  await expect(page.locator(".ans .why li").first()).toBeVisible();
+  await expect(page.locator(".ans .meta a.chip").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".askov")).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
