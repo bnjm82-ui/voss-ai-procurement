@@ -63,6 +63,8 @@ export function druckeEsg() {
   window.print();
 }
 
+/** Dateiname ohne Umlaute und Sonderzeichen (Downloads, Windows) */
+const dateiname = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "datei";
 const sicher = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_").slice(0, 120) || "datei";
 
 /** Übergabedossier als ZIP: alles, was Eigentümer und Verwaltung für den Betrieb brauchen */
@@ -109,6 +111,6 @@ ${tab([tr("BKP"), tr("Aufgabe"), tr("Zuständig"), tr("Intervall (Monate)"), tr(
     { name: `${tr("esg-bericht")}.html`, daten: `<!DOCTYPE html><html lang="${sprache()}"><head><meta charset="utf-8"><title>${esc(tr("ESG-Bericht Nachhaltigkeit"))}</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}.r{text-align:right}header{display:flex;justify-content:space-between;border-bottom:2px solid #000}</style></head><body>${esgHTML()}</body></html>` },
     { name: "co2-bilanz.csv", daten: alsCsv([tr("BKP"), tr("Leistung"), tr("Material"), tr("Menge"), tr("Einheit"), "t CO2-eq", "kg CO2-eq/m2a"], B.zeilen.map(z => [z.k, z.n, z.material ? tr(z.material.name) : tr("aus Kosten geschätzt"), z.menge ?? "", z.material?.einheit ?? "", z.t, z.inSystemgrenze ? z.kg_m2a : ""])) }
   );
-  const name = `${sicher(tr("Übergabedossier"))}-${sicher(pr.kurz || pr.name)}-${heute()}.zip`;
+  const name = `${dateiname(tr("Übergabedossier"))}-${dateiname(pr.kurz || pr.name)}-${heute()}.zip`;
   ladeDatei(name, zip(dateien), "application/zip");
 }

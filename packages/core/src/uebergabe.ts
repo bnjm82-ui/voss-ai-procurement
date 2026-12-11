@@ -224,7 +224,7 @@ export function demoUebergabe(P: Paket[], start: string | null): UebergabeDaten 
   for (const p of P) {
     const r = rnd(seedFuer(p.k) + 4711), wv = p.o || p.b, werk = p.a !== "L";
     const fruh = p.mk <= 27;
-    const status: AbrechnungStatus = fruh ? (r() < 0.75 ? "freigegeben" : "geprueft") : r() < 0.5 ? "eingereicht" : "offen";
+    const x = r(), status: AbrechnungStatus = fruh ? (x < 0.65 ? "freigegeben" : "geprueft") : x < 0.3 ? "geprueft" : x < 0.7 ? "eingereicht" : "offen";
     const schluss0 = wv * (1 + (werk ? r() * 0.07 : r() * 0.015));
     d.abrechnung[p.k] = {
       nachtraege: Math.round((schluss0 - wv) / 100) * 100,

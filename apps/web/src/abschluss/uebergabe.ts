@@ -53,7 +53,7 @@ function garantienHTML(d: UebergabeDaten) {
   const G = garantien(VD().P, d, heute());
   return `<div class="explain"><div class="ic">i</div><div><b>${tr("Fristen nach SIA 118, sofern Vertragsbestandteil.")}</b> ${tr("Garantiefrist (Rügefrist) 2 Jahre ab Abnahme, Verjährung 5 Jahre. Sicherheit als Solidarbürgschaft bis zum Ende der Garantiefrist. Abweichende Regeln im Werkvertrag gehen vor.")}</div></div>
     <div class="tbl"><table><thead><tr><th>${tr("BKP")}</th><th>${tr("Leistung")}</th><th>${tr("Abnahme")}</th><th>${tr("Garantiefrist bis")}</th><th>${tr("Verjährung bis")}</th><th class="r">${tr("Sicherheit")}</th><th>${tr("Status")}</th></tr></thead><tbody>
-    ${G.map(g => `<tr><td><span class="chip">${esc(g.k)}</span></td><td>${esc(g.n)}${g.art === "L" ? ` <small class="muted">(${tr("Lieferung: Gewährleistung 2 Jahre")})</small>` : ""}</td><td>${datum(g.abnahme)}</td><td>${datum(g.ruegefrist_bis)}</td><td>${datum(g.verjaehrung_bis)}</td><td class="r">${g.sicherheit ? chf(g.sicherheit) : "–"}</td>
+    ${G.map(g => `<tr><td><span class="chip">${esc(g.k)}</span></td><td>${esc(g.n)}${g.art === "L" ? ` <small class="muted">(${tr("Lieferung: Gewährleistung 2 Jahre")})</small>` : ""}</td><td>${datum(g.abnahme)}</td><td>${datum(g.ruegefrist_bis)}</td><td>${datum(g.verjaehrung_bis)}</td><td class="r nw">${g.sicherheit ? chf(g.sicherheit) : "–"}</td>
       <td><span class="tag ${FRIST[g.status][1]}">${tr(FRIST[g.status][0])}${g.tage != null && g.tage >= 0 ? ` · ${tr("{n} Tage", { n: g.tage })}` : ""}</span></td></tr>`).join("")}
     </tbody></table></div>
     <p class="foot-note">${tr("Vor Ablauf der Garantiefrist: gemeinsame Garantieabnahme ansetzen und Mängel schriftlich rügen.")}</p>`;
