@@ -105,3 +105,7 @@ export const umschalterHTML = (id = "lang", klasse = "seg") =>
 
 /** Dezimaltrennzeichen: Komma in DE/FR/IT, Punkt in EN */
 export const dez = (): string => (aktuell === "en" ? "." : ",");
+
+// Projektabwicklung (Nachträge, Rechnungen, Versicherungen): eigene Datei, ins Wörterbuch übernommen
+import { ABWICKLUNG } from "./abwicklung";
+for (const s of ["fr", "it", "en"] as const) Object.assign(WOERTERBUCH[s], ABWICKLUNG[s]);

@@ -14,6 +14,7 @@ import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
+import { installiere as installiereAbwicklung } from "./abwicklung";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
 import { uebersetzeSzenario } from "./i18n/szenario";
 import { installiereIfc } from "./ifc";
@@ -30,6 +31,7 @@ async function ladeAnsichten(ich?: Ich) {
   (await import("./cockpit")).installiere();
   const handy = await import("./handy");
   handy.installiere(ich);
+  installiereAbwicklung();
   // Als Handy-App gestartet: direkt in die Freigaben
   if (handy.startInFreigaben()) w.VSTART = "freigaben";
   await import("./legacy/app.js");
