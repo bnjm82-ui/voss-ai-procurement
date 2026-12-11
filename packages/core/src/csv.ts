@@ -44,6 +44,12 @@ const nein = (s: string) => /^(nein|no|n|0|false|falsch)$/i.test(s.trim());
 
 /** Wandelt CSV-Zeilen in eine bereinigte Bieterliste. Ungültige Werte werden korrigiert statt übernommen;
  * BKP-Angaben, die keine BKP-Nummer sind (z. B. Freitext), werden verworfen. */
+/** UID im Format CHE-123.456.789, sonst null */
+export function uid(s: string): string | null {
+  const d = s.replace(/\D/g, "");
+  return d.length === 9 ? `CHE-${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}` : null;
+}
+
 export function bieterAusCsv(rows: CsvZeile[]): Bieter[] {
   return rows
     .map((r, i): Bieter => {
@@ -52,6 +58,7 @@ export function bieterAusCsv(rows: CsvZeile[]): Bieter[] {
       const praeq = pick(r, "präq", "praeq", "qualif");
       const iso = pick(r, "iso", "zert");
       const auftr = parseInt(pick(r, "auftr", "projekte"), 10);
+      const u = uid(pick(r, "uid", "unternehmens-id"));
       return {
         id: "I" + String(i + 1).padStart(3, "0"),
         name: pick(r, "firma", "name", "bieter", "unternehmen").slice(0, 120) || "Bieter " + (i + 1),
@@ -65,7 +72,8 @@ export function bieterAusCsv(rows: CsvZeile[]): Bieter[] {
         nachh: (["A", "B", "C"].includes(nachh) ? nachh : "B") as Nachhaltigkeit,
         reakt: 2,
         auftr: Number.isFinite(auftr) && auftr >= 0 ? auftr : 0,
-        neu: ja(pick(r, "neu"))
+        neu: ja(pick(r, "neu")),
+        ...(u ? { uid: u } : {})
       };
     });
 }

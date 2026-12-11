@@ -4,7 +4,8 @@
  * (POST /projekte/:pid/pakete/:bkp/entscheide), damit Stufen A/B/C und Prüfprotokoll identisch gelten.
  */
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
-import { bestellKW, bewertung, bieterFuer, freigabestufe, preisspiegelAusAngeboten, REGELN, simulierePreisspiegel, STUFE } from "@voss/core";
+import { bestellKW, bewertung, bieterFuer, freigabestufe, mitBieterpruefung, preisspiegelAusAngeboten, REGELN, simulierePreisspiegel, STUFE } from "@voss/core";
+import { ladePruefung } from "./bieterpruefung.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
@@ -45,6 +46,7 @@ export async function handyRouten(app: FastifyInstance) {
       `SELECT p.projekt_id, p.bkp, e.art, e.begruendung, u.name AS benutzer, e.erstellt_am, e.bieter_name, e.betrag, e.stufe, e.bestaetigt, e.quelle
          FROM entscheid e JOIN paket p ON p.id = e.paket_id JOIN benutzer u ON u.id = e.benutzer_id
         WHERE e.mandant_id = $1 ORDER BY e.erstellt_am`, [b.mandant_id]);
+    const pruefung = await ladePruefung(db, b.mandant_id, bieter);
     const offen = [];
     for (const pr of projekte) {
       const [pakete, lv, angebote] = await Promise.all([ladePakete(db, b.mandant_id, pr.id), ladeLv(db, b.mandant_id, pr.id), ladeAngebote(db, b.mandant_id, pr.id)]);
@@ -52,7 +54,7 @@ export async function handyRouten(app: FastifyInstance) {
         const E = entscheide.filter(e => e.projekt_id === pr.id && e.bkp === p.k);
         if (E.some(e => e.art === "freigabe")) continue;
         const A = angebote.filter(a => a.bkp === p.k);
-        const m = A.length ? preisspiegelAusAngeboten(p, lv[p.k] ?? [], A.map(a => ({ ...a.daten, bieter: a.bieter_name })), bieter) : simulierePreisspiegel(p, lv[p.k] ?? [], bieterFuer(p.k, bieter, bieter));
+        const m = mitBieterpruefung(A.length ? preisspiegelAusAngeboten(p, lv[p.k] ?? [], A.map(a => ({ ...a.daten, bieter: a.bieter_name })), bieter) : simulierePreisspiegel(p, lv[p.k] ?? [], bieterFuer(p.k, bieter, bieter)), pruefung);
         const R = m.bid.length ? bewertung(m) : [];
         const w = R.length ? m.bid[R[0]!.i]! : null;
         const f = freigabestufe(p, rw);
@@ -60,7 +62,7 @@ export async function handyRouten(app: FastifyInstance) {
           projekt: pr, bkp: p.k, bezeichnung: p.n, menge: p.q, kraljic: p.kr, budget: p.b, angebot: p.o, bestellKW: bestellKW(p),
           stufe: f.l, stufeText: STUFE[f.l], wer: wer(f.l), regeln: f.f.map(id => REGELN.find(r => r.id === id)!.t),
           darf: darfEntscheiden(b.rolle, f.l), quelle: m.quelle, angebote: m.bid.length,
-          bestbieter: w ? { name: w.name, ort: w.b.ort, total: Math.round(w.total * 100) / 100, punkte: Math.round(R[0]!.s * 100) / 100, bewertung: w.b.rating, praeq: w.b.praeq, auffaelligkeiten: w.flags.length } : null,
+          bestbieter: w ? { name: w.name, ort: w.b.ort, total: Math.round(w.total * 100) / 100, punkte: Math.round(R[0]!.s * 100) / 100, bewertung: w.b.rating, praeq: w.b.praeq, auffaelligkeiten: w.flags.length, bonitaet: w.boniAmpel ?? null, performance: w.perf ? { note: w.perf.gesamt, anzahl: w.perf.anzahl } : null } : null,
           verlauf: E.map(e => ({ art: e.art, text: ART_TEXT[e.art], begruendung: e.begruendung, benutzer: e.benutzer, erstellt_am: e.erstellt_am }))
         });
       }
