@@ -1,0 +1,59 @@
+/* Projektabwicklung: Nachträge, Rechnungen, Versicherungen, Vertragsunterzeichnung */
+.aw-kacheln{margin-bottom:16px}
+.aw-k{text-align:left;font:inherit;color:inherit;cursor:pointer}
+.aw-k .v small{font-size:13px;font-weight:500;color:var(--ink3)}
+.aw-leiste{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.aw-tabs{flex-wrap:wrap}
+.aw-wer{font-size:12.5px;color:var(--ink3);display:flex;gap:8px;align-items:center}
+.aw-demo{font-size:12.5px;color:var(--ink3);margin:0 0 14px}
+.aw-filter{margin-bottom:10px}
+.aw-liste{display:grid;gap:10px}
+.aw-item{padding:0;overflow:hidden}
+.aw-zeile{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;padding:14px 18px;cursor:pointer}
+.aw-zeile:hover{background:var(--s2)}
+.aw-zeile:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.aw-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.aw-t small,.aw-z small,.aw-s small{color:var(--ink3);font-size:12px}
+.aw-z,.aw-s{display:flex;flex-direction:column;align-items:flex-end;gap:3px;white-space:nowrap}
+.aw-det{padding:4px 18px 18px;border-top:1px solid var(--line)}
+.aw-det .tbl{margin-top:12px}
+.aw-g{margin-top:12px;gap:18px}
+.aw-amp{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.aw-amp i{width:11px;height:11px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.aw-amp.gelb i{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}
+.aw-amp.rot i{background:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent)}
+.aw-bef{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px;font-size:13px}
+.aw-bef .tag{margin-right:6px}
+.aw-ki{background:var(--acc-soft, var(--s2));border-radius:10px;padding:10px 14px;margin-top:8px;font-size:13px}
+.aw-ki h4{margin:0 0 6px;display:flex;gap:8px;align-items:center}
+.aw-ki p{margin:4px 0}
+.aw-hoch{color:var(--bad);font-weight:600}
+td.r,th.r{text-align:right}
+.aw-log{font-size:12px;color:var(--ink3);margin:10px 0 0}
+.aw-knoepfe{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:12px}
+.aw-betrag{display:flex;flex-direction:column;font-size:12px;color:var(--ink3);gap:3px}
+.aw-betrag input{width:150px;background:var(--s2);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;color:var(--ink);font:inherit}
+.aw-stand{display:flex;gap:10px;align-items:center;font-size:13px;margin-top:10px}
+.aw-warn ul,.aw-check{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:7px;font-size:13px}
+.aw-warn{margin-bottom:14px}
+.aw-nwt td{vertical-align:top}
+.aw-nw{all:unset;cursor:pointer;display:flex;gap:7px;align-items:flex-start;font-size:12.5px;border-radius:6px;padding:2px 4px}
+.aw-nw:hover{background:var(--s2)}
+.aw-nw:focus-visible{outline:2px solid var(--acc)}
+.aw-nw span{display:flex;flex-direction:column}
+.aw-nw small{color:var(--ink3)}
+.aw-uz{padding:14px 18px}
+.aw-uzk{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+.aw-intro{margin:0 0 12px}
+.aw-form{max-width:460px;width:100%;display:grid;gap:10px}
+.aw-form label{display:grid;gap:4px;font-size:13px}
+@media (max-width:760px){
+  .aw-kacheln{grid-template-columns:1fr 1fr !important;gap:10px}
+  .aw-k{padding:12px 14px}
+  .aw-k .v{font-size:22px}
+  .aw-k .d{font-size:11.5px}
+  .aw-zeile{grid-template-columns:auto 1fr;gap:8px 12px}
+  .aw-z,.aw-s{grid-column:2;align-items:flex-start;flex-direction:row;gap:10px}
+  .aw-uzk{grid-template-columns:auto 1fr}
+  .aw-uzk>span:last-child{grid-column:2}
+}

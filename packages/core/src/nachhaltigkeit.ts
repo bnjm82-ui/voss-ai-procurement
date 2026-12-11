@@ -125,7 +125,7 @@ export const ENERGIE_FAKTOR: Record<Energietraeger | "strom", number> = { strom:
 /** Jahresarbeitszahl bzw. Nutzungsgrad je Energieträger */
 export const NUTZUNGSGRAD: Record<Energietraeger, number> = { waermepumpe: 3.2, fernwaerme: 0.95, gas: 0.92, oel: 0.88, holz: 0.85 };
 
-export type NachweisStatus = "offen" | "arbeit" | "erledigt";
+export type LabelStatus = "offen" | "arbeit" | "erledigt";
 
 export interface NachhaltigkeitDaten {
   /** Zielwert THGE Erstellung in kg CO₂-eq je m² EBF und Jahr (Projektvorgabe) */
@@ -138,7 +138,7 @@ export interface NachhaltigkeitDaten {
   /** abweichende Mengen je BKP */
   mengen: Record<string, number>;
   /** Nachweise je Label: aktiv und Stand je Punkt */
-  nachweise: Record<string, { aktiv: boolean; punkte: Record<string, NachweisStatus> }>;
+  nachweise: Record<string, { aktiv: boolean; punkte: Record<string, LabelStatus> }>;
 }
 
 export interface Co2Zeile {
@@ -232,9 +232,9 @@ export function co2Bilanz(P: Paket[], d: NachhaltigkeitDaten, gf: number, zuordn
 
 /* ---------- Nachweise ---------- */
 
-export interface Nachweis { id: string; name: string; beschreibung: string; standard: boolean; punkte: { id: string; text: string; wer: string }[]; }
+export interface Label { id: string; name: string; beschreibung: string; standard: boolean; punkte: { id: string; text: string; wer: string }[]; }
 
-export const NACHWEISE: Nachweis[] = [
+export const NACHWEISE: Label[] = [
   { id: "minergie", name: "Minergie (Modernisierung)", beschreibung: "Komfort, Effizienz und Klimaschutz; seit 2023 mit Grenzwert für die Treibhausgasemissionen der Erstellung.", standard: true, punkte: [
     { id: "antrag", text: "Antrag bei der Zertifizierungsstelle eingereicht", wer: "Fachplanung Energie" },
     { id: "energie", text: "Energienachweis (Heizwärmebedarf, gewichtete Energiekennzahl)", wer: "Fachplanung Energie" },

@@ -2,7 +2,7 @@
  * Ansicht „Nachhaltigkeit“ (#/co2): CO₂-Bilanz der Materialien je BKP mit Alternativen, Betrieb,
  * Nachweise für Minergie, Minergie-ECO, SNBS, GEAK und ESG; ESG-Bericht zum Drucken und CSV.
  */
-import { alsCsv, co2Bilanz, NACHWEISE, nachweisStand, type Bauteilgruppe, type Energietraeger, type NachhaltigkeitDaten, type NachweisStatus } from "@voss/core";
+import { alsCsv, co2Bilanz, NACHWEISE, nachweisStand, type Bauteilgruppe, type Energietraeger, type NachhaltigkeitDaten, type LabelStatus } from "@voss/core";
 import { dez, loc, tr } from "../i18n";
 import { esc, meldung } from "../ui";
 import { darf, demo, lade, merkeNachhaltigkeit, nachhaltigkeit, speichereNachhaltigkeit, VD } from "./daten";
@@ -13,7 +13,7 @@ export const GRUPPE: Record<Bauteilgruppe, string> = {
   rueckbau: "Rückbau", ausstattung: "Ausstattung", baustelle: "Baustelle"
 };
 export const ENERGIE: Record<Energietraeger, string> = { waermepumpe: "Wärmepumpe", fernwaerme: "Fernwärme", gas: "Erdgas", oel: "Heizöl", holz: "Holz (Pellets)" };
-const STATUS: Record<NachweisStatus, string> = { offen: "offen", arbeit: "in Arbeit", erledigt: "erledigt" };
+const STATUS: Record<LabelStatus, string> = { offen: "offen", arbeit: "in Arbeit", erledigt: "erledigt" };
 
 export const zahl = (v: number, d = 1) => v.toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/[.,](?=\d+$)/, dez());
 const kpi = (lb: string, v: string, d: string, tip?: string) => `<div class="card kpi" ${tip ? `data-tip="${esc(tip)}"` : ""}><div class="lb">${lb}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
@@ -67,7 +67,7 @@ function html(): string {
       const s = d.nachweise[n.id] ?? { aktiv: false, punkte: {} }, x = st.find(y => y.id === n.id);
       return `<section class="ab-label ${s.aktiv ? "on" : ""}"><header><label class="ab-schalter"><input type="checkbox" data-label="${n.id}" ${s.aktiv ? "checked" : ""} ${dis}> <b>${esc(tr(n.name))}</b></label>${x ? `<span class="tag ${x.erledigt === x.gesamt ? "okk" : ""}">${x.erledigt}/${x.gesamt}</span>` : ""}</header>
         <p class="sub">${esc(tr(n.beschreibung))}</p>
-        ${s.aktiv ? `<ul>${n.punkte.map(p => { const v = s.punkte[p.id] ?? "offen"; return `<li><span>${esc(tr(p.text))}<small class="muted"> · ${esc(tr(p.wer))}</small></span><div class="seg" role="group">${(Object.keys(STATUS) as NachweisStatus[]).map(k => `<button type="button" class="${k === v ? "on" : ""}" data-np="${n.id}:${p.id}:${k}" ${dis}>${tr(STATUS[k])}</button>`).join("")}</div></li>`; }).join("")}</ul>` : ""}
+        ${s.aktiv ? `<ul>${n.punkte.map(p => { const v = s.punkte[p.id] ?? "offen"; return `<li><span>${esc(tr(p.text))}<small class="muted"> · ${esc(tr(p.wer))}</small></span><div class="seg" role="group">${(Object.keys(STATUS) as LabelStatus[]).map(k => `<button type="button" class="${k === v ? "on" : ""}" data-np="${n.id}:${p.id}:${k}" ${dis}>${tr(STATUS[k])}</button>`).join("")}</div></li>`; }).join("")}</ul>` : ""}
       </section>`; }).join("")}</div>
   </div>`;
 }
@@ -91,7 +91,7 @@ export function nachhaltigkeitView() {
         const v = t.closest<HTMLElement>("[data-var]");
         if (v) { const k = v.dataset.var!; d.varianten[k] = d.varianten[k] === "alternative" ? "standard" : "alternative"; return void speichere(d); }
         const np = t.closest<HTMLElement>("[data-np]");
-        if (np) { const [l, p, s] = np.dataset.np!.split(":") as [string, string, NachweisStatus]; d.nachweise[l]!.punkte[p] = s; return void speichere(d); }
+        if (np) { const [l, p, s] = np.dataset.np!.split(":") as [string, string, LabelStatus]; d.nachweise[l]!.punkte[p] = s; return void speichere(d); }
         if (t.closest("[data-esg]")) return druckeEsg();
         if (t.closest("[data-csv]")) {
           const B = bilanz();

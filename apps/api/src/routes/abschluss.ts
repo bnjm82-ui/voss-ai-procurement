@@ -23,7 +23,7 @@ const Bereich = z.enum(["nachhaltigkeit", "uebergabe"]);
 const Betrag = z.number().finite().min(-1e10).max(1e10);
 const Datum = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const Bkp = z.string().min(1).max(20);
-const NachweisStatus = z.enum(["offen", "arbeit", "erledigt"]);
+const LabelStatus = z.enum(["offen", "arbeit", "erledigt"]);
 
 const NachhaltigkeitSchema = z.object({
   ziel_kg_m2a: z.number().min(0).max(100),
@@ -34,7 +34,7 @@ const NachhaltigkeitSchema = z.object({
   }),
   varianten: z.record(Bkp, z.enum(["standard", "alternative"])),
   mengen: z.record(Bkp, z.number().min(0).max(1e8)),
-  nachweise: z.record(z.enum(NACHWEISE.map(n => n.id) as [string, ...string[]]), z.object({ aktiv: z.boolean(), punkte: z.record(z.string().max(40), NachweisStatus) }))
+  nachweise: z.record(z.enum(NACHWEISE.map(n => n.id) as [string, ...string[]]), z.object({ aktiv: z.boolean(), punkte: z.record(z.string().max(40), LabelStatus) }))
 }).strict();
 
 const UebergabeSchema = z.object({
