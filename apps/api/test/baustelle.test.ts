@@ -31,7 +31,7 @@ describe("Baustelle", () => {
     expect((await u.post(url("/maengel"), { bkp: "221", titel: "Test", quelle: "begehung", schwere: "gering", entdeckt_am: "2027-06-16", frist: "2027-06-30" })).statusCode).toBe(403);
   });
 
-  it("Tagebuch mit Foto vom Handy, ein Eintrag je Tag, Nachtrag, Prüfprotokoll", async () => {
+  it("Tagebuch mit Foto vom Handy, ein Eintrag je Tag, Vermerk, Prüfprotokoll", async () => {
     const e = await T.als("einkauf@demo.voss.ai");
     const f = await e.post(url("/fotos"), { titel: "Fenster Süd", bkp: "221", mime: "image/jpeg", daten: JPEG });
     expect(f.statusCode).toBe(201);

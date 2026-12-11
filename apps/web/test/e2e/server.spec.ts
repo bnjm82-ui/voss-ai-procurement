@@ -324,3 +324,19 @@ test("Baustelle mit Server: Tagebucheintrag mit Foto wird gespeichert und angeze
   expect(await bild.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   expect(errs).toEqual([]);
 });
+
+test("Bieterprüfung im Serverbetrieb: Bonität abfragen und Auftrag bewerten", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai", "/#/bieter");
+  await page.goto("/#/bieter");
+  await page.locator("tr[data-bieter]").first().click();
+  const blatt = page.locator(".pk-blatt");
+  await expect(blatt).toContainText("Demo (fiktiv)");
+  await blatt.getByRole("button", { name: /Bonität prüfen/ }).click();
+  await expect(page.locator(".toast")).toContainText("Bonität von");
+  await page.locator(".pk-blatt .pk-neu summary").click();
+  await page.locator(".pk-blatt input[name=auftragswert_chf]").fill("90000");
+  await page.locator(".pk-blatt").getByRole("button", { name: "Bewertung speichern" }).click();
+  await expect(page.locator(".toast").last()).toContainText("Bewertung gespeichert");
+  expect(errs).toEqual([]);
+});

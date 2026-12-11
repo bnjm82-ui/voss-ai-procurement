@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { REFERENZSZENARIO, type EingelesenesAngebot, type Szenario } from "@voss/core";
 import { api, ApiFehler, type Ich } from "./api";
 import { createEngine } from "./bridge/engine";
-import { createServerStore } from "./bridge/server-store";
+import { createServerStore, type ServerPruefung } from "./bridge/server-store";
 import { createStore } from "./bridge/store";
 import { desktopStart, istDesktop } from "./desktop";
 import { pflichtSchritte } from "./konto";
@@ -14,10 +14,12 @@ import { anmelden } from "./login";
 import { verbinde, type EntscheidServer } from "./integration";
 import type { AngebotServer, AnalyseServer } from "./angebote";
 import { ico } from "./cockpit/icons";
+import { installiere as installiereAbwicklung } from "./abwicklung";
 import { ersterStart, waehleProjekt, type ProjektKurz } from "./projekte";
 import { uebersetzeSzenario } from "./i18n/szenario";
 import { installiereIfc } from "./ifc";
 import { einrichtungEigenstaendig } from "./kundenalltag/einrichtung";
+import { installiere as installierePruefung } from "./bieterpruefung";
 
 const w = window as unknown as Record<string, unknown>;
 
@@ -26,11 +28,13 @@ async function ladeAnsichten(ich?: Ich) {
   await import("./legacy/bim.js");
   installiereIfc();
   await import("./legacy/i18n.js");
+  installierePruefung(ich);
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();
   const handy = await import("./handy");
   handy.installiere(ich);
   (await import("./baustelle")).installiere(ich, w.VPROJEKT as string | undefined);
+  installiereAbwicklung();
   // Als Handy-App gestartet: direkt in die Freigaben
   if (handy.startInFreigaben()) w.VSTART = "freigaben";
   await import("./legacy/app.js");
@@ -70,12 +74,12 @@ export async function starte() {
   // Neue Firma ohne Projekt: die Administration startet mit der geführten Einrichtung
   if (!projekte.length) { if (ich.rechte.benutzer) einrichtungEigenstaendig(ich); else ersterStart(ich); return; }
   const projekt = waehleProjekt(projekte), pid = projekt.id;
-  const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean } }>("GET", `/api/projekte/${pid}/cockpit`);
+  const d = await api<{ projekt: Szenario["projekt"] & { id: string }; regelwerk: { A: number; B: number; regeln: Record<string, boolean> }; P: Szenario["P"]; LV: Szenario["LV"]; BIETER: Szenario["BIETER"]; entscheide: EntscheidServer[]; angebote: AngebotServer[]; analysen: AnalyseServer[]; ki: { aktiv: boolean }; pruefung?: ServerPruefung }>("GET", `/api/projekte/${pid}/cockpit`);
   if (!d.P.length) { ersterStart(ich, projekt, projekte); return; }
   const VD: Szenario = { projekt: { ...d.projekt, fiktiv: ich.mandant.demo }, schwellen: { ...REFERENZSZENARIO.schwellen }, P: d.P, LV: d.LV, BIETER: d.BIETER };
   const angebote: Record<string, EingelesenesAngebot[]> = {};
   for (const a of d.angebote) (angebote[a.bkp] ??= []).push({ ...a.daten, id: a.id, bieter: a.bieter_name });
-  const store = createServerStore(VD, ich, pid, angebote);
+  const store = createServerStore(VD, ich, pid, angebote, d.pruefung);
   w.VICH = ich;
   const VE = createEngine(VD, store);
   Object.assign(VE.state, { A: d.regelwerk.A, B: d.regelwerk.B });

@@ -1,5 +1,6 @@
 /** Angebote einlesen, KI-Analyse, KI-Protokoll und Budget. */
-import { ART, bewertung, bieterFuer, freigabestufe, MUSTER, portfolio, preisspiegelAusAngeboten, REGELN, simulierePreisspiegel, STUFE, STUFE_WER, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
+import { ART, bewertung, bieterFuer, freigabestufe, mitBieterpruefung, MUSTER, portfolio, preisspiegelAusAngeboten, REGELN, simulierePreisspiegel, STUFE, STUFE_WER, type EingelesenesAngebot, type Preisspiegel } from "@voss/core";
+import { ladePruefung } from "./bieterpruefung.js";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { erfordere, Fehler } from "../app.js";
@@ -36,12 +37,13 @@ export async function aktualisiereBestangebot(db: Db, mandantId: string, pid: st
   return wert;
 }
 
-/** Preisspiegel eines Pakets: aus eingelesenen Angeboten, sonst simuliert (Referenzszenario). */
+/** Preisspiegel eines Pakets: aus eingelesenen Angeboten, sonst simuliert (Referenzszenario); mit Bonität und Bieter-Performance. */
 export async function preisspiegelFuer(db: Db, mandantId: string, pid: string, p: PaketMitId): Promise<Preisspiegel> {
   const [lv, bieter, ang] = await Promise.all([ladeLv(db, mandantId, pid), ladeBieter(db, mandantId), ladeAngebote(db, mandantId, pid, p.id)]);
-  return ang.length
+  const m = ang.length
     ? preisspiegelAusAngeboten(p, lv[p.k] ?? [], ang.map(a => ({ ...a.daten, bieter: a.bieter_name })), bieter)
     : simulierePreisspiegel(p, lv[p.k] ?? [], bieterFuer(p.k, bieter, bieter));
+  return mitBieterpruefung(m, await ladePruefung(db, mandantId, bieter));
 }
 
 async function pruefeBudget(db: Db, mandantId: string) {
@@ -99,7 +101,7 @@ export async function projektKontext(db: Db, mandantId: string, pid: string, heu
       freigabestufe: STUFE[f.l], freigabe_durch: STUFE_WER[f.l], ausgeloeste_regeln: f.f.map(id => REGELN.find(r => r.id === id)?.t ?? id),
       neuer_lieferant: p.nw, lieferzeit_wochen: p.lz, montage_kw: p.mk, bestell_kw_spaetestens: p.mk - p.lz, mengenquelle: p.src, sparpotenzial: p.sp || null,
       angebote: { quelle: m.quelle === "angebote" ? "eingelesen" : "simuliert", anzahl: m.bid.length,
-        rangliste: R.slice(0, 3).map(r => ({ bieter: m.bid[r.i]!.name, vergleichspreis_chf: r0(r.cmp), punkte: Math.round(r.s * 100) / 100, auffaelligkeiten: m.bid[r.i]!.flags.length })) },
+        rangliste: R.slice(0, 3).map(r => { const x = m.bid[r.i]!; return { bieter: x.name, vergleichspreis_chf: r0(r.cmp), punkte: Math.round(r.s * 100) / 100, auffaelligkeiten: x.flags.length, bonitaet: x.boni ? x.boniAmpel : "nicht geprüft", performance_note: x.perf?.gesamt ?? null, bewertete_auftraege: x.perf?.anzahl ?? 0 }; }) },
       ki_empfehlung: ana?.empfehlung?.bieter ?? null,
       status: ent ? { freigabe: "vergeben", verhandeln: "zurück in Verhandlung", ablehnen: "abgelehnt, Neuausschreibung" }[ent.art] ?? ent.art : "offen",
       entscheid: ent ? { art: ent.art, bieter: ent.bieter_name, betrag_chf: ent.betrag, rolle: ent.rolle, datum: ent.erstellt_am, begruendung: ent.begruendung.slice(0, 300) } : null

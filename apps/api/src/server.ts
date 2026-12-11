@@ -7,6 +7,7 @@ import { seedDemo } from "./seed.js";
 import { smtpAusUmgebung } from "./schnittstellen/mail.js";
 import { simapAusUmgebung } from "./schnittstellen/simap.js";
 import { meldeFristen } from "./routes/baustelle.js";
+import { bonitaetAusUmgebung } from "./schnittstellen/bonitaet.js";
 
 const env = process.env;
 const prod = env.NODE_ENV === "production";
@@ -33,6 +34,7 @@ const app = await baueApp({
   vertraueProxy: env.TRUST_PROXY === "1",
   mail: await smtpAusUmgebung(env),
   simap: simapAusUmgebung(env),
+  bonitaet: bonitaetAusUmgebung(env),
   ...(env.APP_URL ? { appUrl: env.APP_URL } : {}),
   ...(env.LOGIN_LIMIT ? { loginLimit: Number(env.LOGIN_LIMIT) } : {})
 });

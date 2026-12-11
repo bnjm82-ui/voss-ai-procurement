@@ -4,7 +4,7 @@
  * (Konventionalstrafe, Abnahme, Rüge, Bürgschaft). Mit Server gespeichert und protokolliert, offline als Demo.
  */
 import {
-  baustellenLage, garantie, kw, offen, plusJahre, plusTage, rugePflicht, WETTER,
+  baustellenLage, garantie, kw, offen, plusJahre, plusKalendertage, rugePflicht, WETTER,
   type Baustelle, type FotoRef, type Frist, type FristStufe, type Mangel, type MangelSchwere, type Tagebucheintrag, type Werkvertrag, type Wetter
 } from "@voss/core";
 import type { Ich } from "../api";
@@ -142,7 +142,7 @@ function tagebuch(b: Baustelle): string {
 function eintragFormular(b: Baustelle): Promise<boolean> {
   const aktiv = b.vertraege.filter(v => v.beginn <= b.stichtag && !v.abnahmeAm);
   const letzt = (bkp: string) => { for (const e of [...b.tagebuch].sort((x, y) => y.datum.localeCompare(x.datum))) { const f = e.fortschritt.find(x => x.bkp === bkp); if (f) return f.prozent; } return 0; };
-  const frei = [...Array(14).keys()].map(i => plusTage(b.stichtag, -i)).find(d => !b.tagebuch.some(e => e.datum === d)) ?? b.stichtag;
+  const frei = [...Array(14).keys()].map(i => plusKalendertage(b.stichtag, -i)).find(d => !b.tagebuch.some(e => e.datum === d)) ?? b.stichtag;
   const fotos: { blob: Blob; url: string; titel: string; bkp: string }[] = [];
   return new Promise(resolve => {
     const box = document.createElement("div");
@@ -212,7 +212,7 @@ function mangelHtml(m: Mangel, b: Baustelle): string {
     ${m.beschreibung ? `<p>${esc(m.beschreibung)}</p>` : ""}
     ${m.fotos.length ? `<div class="bs-fotos">${m.fotos.map(fotoHtml).join("")}</div>` : ""}
     <p class="bs-mgar">${gar ? `${svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')} ${tr("Garantie bis {d} (Abnahme {a})", { d: datum(gar.ruegefristBis), a: datum(gar.abnahmeAm) })}${gar.buergschaftBetrag ? ` · ${tr("Bürgschaft {b}", { b: chf(gar.buergschaftBetrag) })}` : ""}` : tr("Vor der Abnahme: Behebung im Rahmen des Werkvertrags")}
-      ${m.geruegt_am ? ` · ${tr("gerügt am {d}", { d: datum(m.geruegt_am) })}` : ruege ? ` · <b class="dn">${tr("Rüge bis {d} (60 Tage, OR 367)", { d: datum(plusTage(m.entdeckt_am, 60)) })}</b>` : ""}</p>
+      ${m.geruegt_am ? ` · ${tr("gerügt am {d}", { d: datum(m.geruegt_am) })}` : ruege ? ` · <b class="dn">${tr("Rüge bis {d} (60 Tage, OR 367)", { d: datum(plusKalendertage(m.entdeckt_am, 60)) })}</b>` : ""}</p>
     ${m.verlauf.length ? `<details><summary>${tr("Verlauf ({n})", { n: m.verlauf.length })}</summary><ul class="bs-verlauf">${m.verlauf.map(n => `<li>${esc(n.text)}<small>${esc(n.verfasser)} · ${zeit(n.zeit)}</small></li>`).join("")}</ul></details>` : ""}
     ${quelle.erfassen && m.status !== "erledigt" ? `<div class="bs-maktion">
       ${m.status === "offen" || m.status === "bestritten" ? `<button class="btn sm" data-m="behoben">${tr("Behoben melden")}</button>` : ""}
@@ -372,7 +372,7 @@ async function aktion(el: HTMLElement, t: HTMLElement): Promise<boolean> {
   if (ma) {
     const id = ma.closest<HTMLElement>("[data-mangel]")!.dataset.mangel!, m = b.maengel.find(x => x.id === id)!, art = ma.dataset.m!;
     if (art === "frist") {
-      const w = await formular(tr("Frist verlängern"), tr("Nachfrist setzen (SIA 118 Art. 169). Der Unternehmer sollte die neue Frist schriftlich erhalten."), [{ n: "frist", l: tr("Neue Frist"), typ: "date", wert: plusTage(m.frist < b.stichtag ? b.stichtag : m.frist, 10), pflicht: true }, { n: "notiz", l: tr("Begründung") }], tr("Speichern"));
+      const w = await formular(tr("Frist verlängern"), tr("Nachfrist setzen (SIA 118 Art. 169). Der Unternehmer sollte die neue Frist schriftlich erhalten."), [{ n: "frist", l: tr("Neue Frist"), typ: "date", wert: plusKalendertage(m.frist < b.stichtag ? b.stichtag : m.frist, 10), pflicht: true }, { n: "notiz", l: tr("Begründung") }], tr("Speichern"));
       if (!w) return true;
       await quelle.mangelAendern(id, { frist: w.frist, notiz: w.notiz });
     } else if (art === "ruege") {
@@ -387,7 +387,7 @@ async function aktion(el: HTMLElement, t: HTMLElement): Promise<boolean> {
   }
   if (t.closest("[data-neu-termin]")) {
     const w = await formular(tr("Termin erfassen"), "", [
-      { n: "titel", l: tr("Titel"), pflicht: true }, { n: "datum", l: tr("Datum"), typ: "date", wert: plusTage(b.stichtag, 7), pflicht: true },
+      { n: "titel", l: tr("Titel"), pflicht: true }, { n: "datum", l: tr("Datum"), typ: "date", wert: plusKalendertage(b.stichtag, 7), pflicht: true },
       { n: "art", l: tr("Art"), wert: "termin", optionen: [["termin", tr("Termin")], ["frist", tr("Frist")], ["abnahme", tr("Abnahme")], ["sitzung", tr("Sitzung")]] },
       { n: "bkp", l: tr("Gewerk (optional)"), wert: "", optionen: [["", "–"], ...b.vertraege.map(v => [v.bkp, `${v.bkp} ${v.bezeichnung}`] as [string, string])] }, { n: "notiz", l: tr("Notiz") }], tr("Speichern"));
     if (!w) return true;
@@ -419,7 +419,7 @@ async function aktion(el: HTMLElement, t: HTMLElement): Promise<boolean> {
     const w = await formular(v ? tr("Werkvertrag BKP {k}", { k: v.bkp }) : tr("Werkvertrag erfassen"), "", [
       ...(v ? [] : [{ n: "bkp", l: tr("BKP"), pflicht: true, optionen: P.filter(p => !b.vertraege.some(x => x.bkp === p.k)).map(p => [p.k, `${p.k} ${p.n}`] as [string, string]) }]),
       { n: "unternehmer", l: tr("Unternehmer"), wert: v?.unternehmer ?? "", pflicht: true }, { n: "werkpreis", l: tr("Werkpreis (CHF)"), typ: "number", wert: v?.werkpreis ?? "", pflicht: true },
-      { n: "beginn", l: tr("Beginn"), typ: "date", wert: v?.beginn ?? b.stichtag, pflicht: true }, { n: "ende", l: tr("Vertragstermin (Fertigstellung)"), typ: "date", wert: v?.ende ?? plusTage(b.stichtag, 60), pflicht: true },
+      { n: "beginn", l: tr("Beginn"), typ: "date", wert: v?.beginn ?? b.stichtag, pflicht: true }, { n: "ende", l: tr("Vertragstermin (Fertigstellung)"), typ: "date", wert: v?.ende ?? plusKalendertage(b.stichtag, 60), pflicht: true },
       { n: "strafe", l: tr("Konventionalstrafe CHF je Tag (leer = keine)"), typ: "number", wert: v?.strafeProTag ?? "" }, { n: "strafeMax", l: tr("Obergrenze in % des Werkpreises"), typ: "number", wert: v?.strafeMaxProzent ?? 10 },
       { n: "buergschaft", l: tr("Solidarbürgschaft CHF (leer = keine)"), typ: "number", wert: v?.buergschaftBetrag ?? "" }, { n: "buergschaftBis", l: tr("Bürgschaft gültig bis (leer = 2 Jahre ab Abnahme)"), typ: "date", wert: v?.buergschaftBis ?? "" }], tr("Speichern"));
     if (!w) return true;

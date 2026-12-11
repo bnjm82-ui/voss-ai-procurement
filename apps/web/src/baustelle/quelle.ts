@@ -3,7 +3,7 @@
  * Beide liefern dieselbe Struktur (@voss/core Baustelle); die Fristen rechnet die Oberfläche selbst.
  */
 import {
-  demoBaustelle, plusTage, pruefeTagebuch,
+  demoBaustelle, plusKalendertage, pruefeTagebuch,
   type Baustelle, type FotoRef, type Mangel, type MangelStatus, type Tagebucheintrag, type Termin, type Werkvertrag
 } from "@voss/core";
 import { api, type Ich } from "../api";
@@ -146,4 +146,4 @@ export async function verkleinere(datei: File, max = 1600): Promise<Blob> {
   return new Promise((ok, nein) => c.toBlob(b => (b ? ok(b) : nein(new Error(tr("Foto konnte nicht verarbeitet werden")))), "image/jpeg", 0.82));
 }
 
-export const vorschlagFrist = (von: string, tage = 14) => plusTage(von, tage);
+export const vorschlagFrist = (von: string, tage = 14) => plusKalendertage(von, tage);

@@ -117,6 +117,9 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mailserver für Benachrichtigungen (ohne: nur Postausgang). `SMTP_SECURE=1` für TLS ab Verbindungsbeginn (Port 465); STARTTLS ist sonst Pflicht |
 | `APP_URL` | Adresse der Web-App für Links in E-Mails |
 | `SIMAP` | `demo` zeigt fiktive Ausschreibungen statt simap.ch (Standard: live, der Server braucht Zugriff auf www.simap.ch) |
+| `BONITAET` | Bonitätsauskünfte: `demo` (Standard, fiktiv), `zefix` (Handelsregister), `creditreform`, `crif`, `moneyhouse` (siehe docs/SCHNITTSTELLEN.md) |
+| `ZEFIX_BENUTZER`, `ZEFIX_PASSWORT` | Zugang zur Zefix-REST-Schnittstelle (beim Handelsregisteramt beantragen), für `BONITAET=zefix` |
+| `BONITAET_URL`, `BONITAET_SCHLUESSEL` | Zugang zur Auskunftei aus dem Vertrag, für `creditreform`, `crif`, `moneyhouse` |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
 | `SUPPORT_EMAIL`, `SUPPORT_TELEFON`, `SUPPORT_ZEITEN`, `STATUS_URL` | Kontaktangaben im Hilfe-Center und Link zur öffentlichen Statusseite (ohne: Platzhalter) |
 | `FRISTEN_ERINNERUNG` | `0` schaltet die stündliche Fristen-Erinnerung der Baustelle (Push und E-Mail) ab |

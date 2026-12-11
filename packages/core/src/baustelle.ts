@@ -10,6 +10,7 @@
  *  - OR Art. 367 Abs. 1bis / 370 Abs. 3 (seit 1.1.2026): Rüge von Mängeln an Bauwerken innert 60 Tagen seit Entdeckung
  * Alle Datumswerte sind Kalendertage im Format JJJJ-MM-TT (ohne Uhrzeit, ohne Zeitzone).
  */
+import { garantiefristen } from "./abwicklung.js";
 
 export type Wetter = "sonnig" | "bewoelkt" | "regen" | "schnee" | "frost" | "sturm";
 export const WETTER: Wetter[] = ["sonnig", "bewoelkt", "regen", "schnee", "frost", "sturm"];
@@ -38,7 +39,7 @@ export interface Werkvertrag {
 
 export interface Personal { firma: string; bkp?: string; anzahl: number }
 export interface FotoRef { id: string; titel: string; bkp?: string }
-export interface Nachtrag { text: string; verfasser: string; zeit: string }
+export interface Vermerk { text: string; verfasser: string; zeit: string }
 
 export interface Tagebucheintrag {
   id: string;
@@ -57,7 +58,7 @@ export interface Tagebucheintrag {
   fotos: FotoRef[];
   verfasser: string;
   erstellt_am: string;
-  nachtraege: Nachtrag[];
+  nachtraege: Vermerk[];
 }
 
 export type MangelQuelle = "abnahme" | "begehung" | "garantie";
@@ -87,7 +88,7 @@ export interface Mangel {
   /** Bauleitung hat die Behebung geprüft und abgenommen */
   erledigt_am?: string;
   fotos: FotoRef[];
-  verlauf: Nachtrag[];
+  verlauf: Vermerk[];
 }
 
 export type TerminArt = "termin" | "frist" | "abnahme" | "sitzung";
@@ -106,7 +107,7 @@ export interface Baustelle {
 const TAG = 86400000;
 export const ms = (d: string) => Date.parse(d + "T00:00:00Z");
 export const isoDatum = (t: number) => new Date(t).toISOString().slice(0, 10);
-export const plusTage = (d: string, n: number) => isoDatum(ms(d) + n * TAG);
+export const plusKalendertage = (d: string, n: number) => isoDatum(ms(d) + n * TAG);
 export const tageZwischen = (von: string, bis: string) => Math.round((ms(bis) - ms(von)) / TAG);
 export function plusJahre(d: string, n: number): string {
   const x = new Date(ms(d)); x.setUTCFullYear(x.getUTCFullYear() + n); return isoDatum(x.getTime());
@@ -183,9 +184,9 @@ export function fortschrittPaket(v: Werkvertrag, tagebuch: Tagebucheintrag[], st
   else if (stichtag > v.beginn && ist > 0) {
     // Tempo bisher: verstrichene Tage je Prozent; Rest im selben Tempo
     const bis = gemeldet ?? stichtag, tage = Math.max(1, tageZwischen(v.beginn, bis));
-    prognoseEnde = plusTage(bis, Math.ceil((tage / ist) * (100 - ist)));
+    prognoseEnde = plusKalendertage(bis, Math.ceil((tage / ist) * (100 - ist)));
     if (prognoseEnde < v.ende && ist >= soll) prognoseEnde = v.ende;
-  } else if (stichtag > v.beginn) prognoseEnde = plusTage(v.ende, tageZwischen(v.beginn, stichtag));
+  } else if (stichtag > v.beginn) prognoseEnde = plusKalendertage(v.ende, tageZwischen(v.beginn, stichtag));
   if (ist < 100 && prognoseEnde < stichtag) prognoseEnde = stichtag;
   // Prognosen sind unscharf: bis 3 Tage gelten als im Plan, solange der Vertragstermin nicht vorbei ist
   let verzugTage = Math.max(0, tageZwischen(v.ende, prognoseEnde));
@@ -205,10 +206,10 @@ export function baufortschritt(b: Pick<Baustelle, "vertraege" | "tagebuch" | "st
   if (b.vertraege.length) {
     const start = b.vertraege.map(v => v.beginn).sort()[0]!, ende = b.vertraege.map(v => v.ende).sort().at(-1)!;
     // Freitag der Startwoche bis Freitag nach dem letzten Vertragstermin; Ist nur bis zum Stichtag
-    let d = plusTage(start, (5 - new Date(ms(start)).getUTCDay() + 7) % 7);
-    for (let i = 0; d <= plusTage(ende, 6) && i < 520; i++, d = plusTage(d, 7)) {
+    let d = plusKalendertage(start, (5 - new Date(ms(start)).getUTCDay() + 7) % 7);
+    for (let i = 0; d <= plusKalendertage(ende, 6) && i < 520; i++, d = plusKalendertage(d, 7)) {
       const bis = d > b.stichtag ? b.stichtag : d;
-      verlauf.push({ datum: d, kw: kw(d), soll: r1(gew(v => sollProzent(v, d))), ist: d > plusTage(b.stichtag, 6) ? NaN : r1(gew(v => istProzent(v, b.tagebuch, bis).prozent)) });
+      verlauf.push({ datum: d, kw: kw(d), soll: r1(gew(v => sollProzent(v, d))), ist: d > plusKalendertage(b.stichtag, 6) ? NaN : r1(gew(v => istProzent(v, b.tagebuch, bis).prozent)) });
     }
   }
   const behinderungsTage = new Set(b.tagebuch.filter(e => e.behinderung.trim() && e.datum <= b.stichtag).map(e => e.datum)).size;
@@ -240,7 +241,8 @@ export interface Garantie {
 }
 export function garantie(v: Werkvertrag, maengel: Mangel[], stichtag: string): Garantie | null {
   if (!v.abnahmeAm) return null;
-  const ruegefristBis = plusJahre(v.abnahmeAm, 2), verjaehrungBis = plusJahre(v.abnahmeAm, 5);
+  // Dieselben Fristen wie in der Projektabwicklung (Garantienachweise)
+  const gf = garantiefristen(v.abnahmeAm, new Date(ms(stichtag))), ruegefristBis = gf.ruegefristEnde, verjaehrungBis = gf.verjaehrung;
   return {
     bkp: v.bkp, unternehmer: v.unternehmer, abnahmeAm: v.abnahmeAm, ruegefristBis, verjaehrungBis,
     buergschaftBetrag: v.buergschaftBetrag, buergschaftBis: v.buergschaftBis ?? (v.buergschaftBetrag ? ruegefristBis : undefined),
@@ -252,7 +254,7 @@ export function garantie(v: Werkvertrag, maengel: Mangel[], stichtag: string): G
 /* ---------- Mängel ---------- */
 export const offen = (m: Mangel) => m.status === "offen" || m.status === "bestritten";
 /** Rügefrist nach OR Art. 367 Abs. 1bis (seit 2026): 60 Tage ab Entdeckung, für Mängel nach der Abnahme */
-export const ruegeBis = (m: Mangel) => plusTage(m.entdeckt_am, 60);
+export const ruegeBis = (m: Mangel) => plusKalendertage(m.entdeckt_am, 60);
 /** Muss der Mangel noch schriftlich gerügt werden? (nach der Abnahme entdeckt, noch nicht gerügt) */
 export const rugePflicht = (m: Mangel, v?: Werkvertrag) => !m.geruegt_am && offen(m) && (m.quelle === "garantie" || (!!v?.abnahmeAm && m.entdeckt_am > v.abnahmeAm));
 

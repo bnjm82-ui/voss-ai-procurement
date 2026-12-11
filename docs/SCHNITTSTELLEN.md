@@ -34,6 +34,23 @@ Ablauf: suchen → auf die Merkliste setzen (Einkauf und höher) → „Als Proj
 
 Wichtig für den Betrieb: Der Server braucht ausgehenden Zugriff auf `www.simap.ch`. Ist simap nicht erreichbar, meldet die Oberfläche das und bietet die Demo-Beispiele an. `SIMAP=demo` zeigt nur fiktive Beispiele.
 
+## Bonitätsprüfung und Bieter-Performance
+
+**Bonität (Eignung).** Je Bieter speichert die App Auskünfte mit Score (0–100), Ampel, Handelsregister-Status, Betreibungen, Zahlungsverhalten und empfohlener Kreditlimite (Tabelle `bonitaet`, mit Verlauf). Die Ampel: rot bei Liquidation/Löschung, Score unter 40 oder schlechtem Zahlungsverhalten; gelb bei Score unter 65, Betreibungen, verzögerten Zahlungen oder wenn der Auftragswert über der Kreditlimite liegt; sonst grün. Rote Bieter werden nie empfohlen und stehen am Ende der Rangliste; eine Freigabe, bei der alle Bieter rot sind, verlangt eine Begründung. Auskünfte älter als 6 Monate werden markiert.
+
+Anbieter über `BONITAET`:
+- `demo`: fiktive, reproduzierbare Werte (Standard).
+- `zefix`: Handelsregister über die öffentliche REST-Schnittstelle (Zugangsdaten kostenlos beim Eidg. Amt für das Handelsregister). Liefert Status und UID, keinen Bonitätsindex, deshalb nie grün. Gegen den Live-Dienst noch ungetestet.
+- `creditreform`, `crif`, `moneyhouse`: kostenpflichtig. Endpunkte und Felder stehen nur in Vertrag und Schnittstellendoku des Anbieters; der Anschluss wird dann in `apps/api/src/schnittstellen/bonitaet.ts` ergänzt. Bis dahin meldet die Abfrage klar, dass er fehlt, und erfindet keine Werte.
+
+Abfragen nur für konkrete Vergaben (berechtigtes Interesse, DSG); jede Abfrage steht im Prüfprotokoll (`bonitaet.geprueft`).
+
+**Performance (Qualität).** Nach der Abnahme bewertet der Einkauf einen Auftrag: Termintreue, Qualität, Kostentreue (1–5), Nachträge in % und Anzahl Mängel (Tabelle `auftragsbewertung`, Protokoll `bieter.bewertet`). Die Scorecard gewichtet Termintreue 25 %, Qualität 30 %, Kostentreue 15 %, Nachträge 15 %, Mängel 15 % und zeigt ab vier Bewertungen einen Trend. Ihre Gesamtnote ersetzt im Angebotsvergleich die pauschale Bewertung als Qualitätsnote (Gewicht 15 %). Bonität und Performance gehen auch in die KI-Analyse.
+
+Zuordnung über den Firmennamen, weil sich die Bieternummern bei jedem Import ändern. Die Bieterliste kann eine Spalte `UID` (CHE-123.456.789) enthalten.
+
+API: `GET /api/bieter/pruefung`, `GET /api/bieter/:nr/pruefung`, `POST /api/bieter/:nr/bonitaet`, `POST /api/bieter/:nr/bewertungen`.
+
 ## IFC-Modell und BKP
 
 Gebäudemodell → Reiter „Eigenes IFC“. Die Datei wird mit [web-ifc](https://github.com/ThatOpen/engine_web-ifc) (WebAssembly, MPL-2.0) im Browser gelesen und nie hochgeladen. Zuordnung der Bauteile zu BKP, in dieser Reihenfolge:

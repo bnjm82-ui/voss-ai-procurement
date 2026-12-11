@@ -19,7 +19,7 @@ export interface OffeneFreigabe {
   projekt: { id: string; name: string; kurz: string };
   bkp: string; bezeichnung: string; menge: string; kraljic: string; budget: number; angebot: number; bestellKW: number;
   stufe: 0 | 1 | 2; stufeText: string; wer: string; regeln: string[]; darf: boolean; quelle: string; angebote: number;
-  bestbieter: { name: string; ort: string; total: number; punkte: number; bewertung: number; praeq: boolean; auffaelligkeiten: number } | null;
+  bestbieter: { name: string; ort: string; total: number; punkte: number; bewertung: number; praeq: boolean; auffaelligkeiten: number; bonitaet?: "gruen" | "gelb" | "rot" | null; performance?: { note: number; anzahl: number } | null } | null;
   verlauf: { art: Art; text: string; begruendung: string; benutzer: string; erstellt_am: string }[];
 }
 export interface Erledigt { projekt: { id: string; name: string; kurz: string } | null; bkp: string; benutzer: string; erstellt_am: string; bieter: string | null; betrag: number | null; stufeText: string; bestaetigt: string | null; quelle: string }
@@ -58,7 +58,7 @@ function demoQuelle(): Quelle {
           projekt: projekt(), bkp: p.k, bezeichnung: p.n, menge: p.q, kraljic: p.kr, budget: p.b, angebot: p.o, bestellKW: E.bestellKW(p),
           stufe: lv.l, stufeText: E.STUFE[lv.l], wer: tr(["Einkauf", "Einkaufsleitung", "Geschäftsleitung"][lv.l]!), regeln: lv.f.map((f: string) => E.REGELN.find((r: any) => r.id === f).t),
           darf: darf.includes(lv.l), quelle: "simuliert", angebote: m.bid.length,
-          bestbieter: { name: w.name, ort: w.b.ort, total: w.total, punkte: R[0].s, bewertung: w.b.rating, praeq: w.b.praeq, auffaelligkeiten: w.flags.length },
+          bestbieter: { name: w.name, ort: w.b.ort, total: w.total, punkte: R[0].s, bewertung: w.b.rating, praeq: w.b.praeq, auffaelligkeiten: w.flags.length, bonitaet: w.boniAmpel ?? null, performance: w.perf ? { note: w.perf.gesamt, anzahl: w.perf.anzahl } : null },
           verlauf: d && d.kind !== "ok" ? [{ art: d.kind === "neg" ? "verhandeln" : "ablehnen", text: d.txt, begruendung: d.begruendung ?? "", benutzer: d.wer ?? "Demo", erstellt_am: d.zeit ?? new Date().toISOString() }] : []
         } satisfies OffeneFreigabe;
       });
@@ -117,11 +117,12 @@ function karte(x: OffeneFreigabe, E: any) {
     <div class="hb-kopf"><span class="tag ${x.stufeText}">${tr("Stufe {s}", { s: x.stufeText })}</span><span class="hb-frist ${dringend ? "dringend" : ""}">${tr("Bestellen bis KW {kw}", { kw })}</span></div>
     <button class="hb-titel" data-det aria-expanded="${offen}"><b>${tr("BKP {k}", { k: esc(x.bkp) })} · ${esc(x.bezeichnung)}</b><small>${esc(x.projekt.kurz || x.projekt.name)} · ${esc(x.menge)}</small></button>
     ${d ? `<div class="hb-betrag"><b>${E.chf(d.total)}</b><span class="${abw > 0 ? "dn" : "up"}">${E.pct(abw)} ${tr("zum Budget")}</span></div>
-    <p class="hb-bieter">${tr("Empfehlung")}: <b>${esc(d.name)}</b>${d.ort ? `, ${esc(d.ort)}` : ""} · ${tr("{n} Punkte", { n: String(d.punkte.toFixed(2)).replace(".", dez()) })} · ${tr("{n} Angebote", { n: x.angebote })}${x.quelle === "simuliert" ? ` (${tr("simuliert")})` : ""}</p>` : `<p class="hb-bieter">${tr("Noch keine Angebote")}</p>`}
+    <p class="hb-bieter">${tr("Empfehlung")}: <b>${esc(d.name)}</b>${d.ort ? `, ${esc(d.ort)}` : ""} · ${tr("{n} Punkte", { n: String(d.punkte.toFixed(2)).replace(".", dez()) })} · ${tr("{n} Angebote", { n: x.angebote })}${x.quelle === "simuliert" ? ` (${tr("simuliert")})` : ""}</p>
+    <p class="hb-bieter">${g().VPRUEF ? g().VPRUEF.ampelTag(d.bonitaet ?? undefined) : ""}${d.performance ? ` · ${tr("Performance {g} / 5 aus {n} Aufträgen", { g: d.performance.note.toFixed(1).replace(".", dez()), n: d.performance.anzahl })}` : ""}</p>` : `<p class="hb-bieter">${tr("Noch keine Angebote")}</p>`}
     ${x.verlauf.length ? `<p class="hb-verlauf">${esc(x.verlauf[x.verlauf.length - 1]!.text)} · ${esc(x.verlauf[x.verlauf.length - 1]!.benutzer)}${x.verlauf[x.verlauf.length - 1]!.begruendung ? `: „${esc(x.verlauf[x.verlauf.length - 1]!.begruendung)}“` : ""}</p>` : ""}
     <div class="hb-det">
       <dl><dt>${tr("Budget")}</dt><dd>${E.chf(x.budget)}</dd><dt>${tr("Freigabe durch")}</dt><dd>${esc(tr(x.wer))}</dd><dt>${tr("Beschaffungsart")}</dt><dd>${esc(tr(x.kraljic))}</dd>
-      ${d ? `<dt>${tr("Bieter")}</dt><dd>${tr("Bewertung")} ${String(d.bewertung.toFixed(1)).replace(".", dez())} / 5 · ${d.praeq ? tr("präqualifiziert") : tr("nicht präqualifiziert")}${d.auffaelligkeiten ? ` · ${tr("{n} Auffälligkeit(en)", { n: d.auffaelligkeiten })}` : ""}</dd>` : ""}</dl>
+      ${d ? `<dt>${tr("Bieter")}</dt><dd>${d.performance ? tr("Performance {g} / 5 aus {n} Aufträgen", { g: d.performance.note.toFixed(1).replace(".", dez()), n: d.performance.anzahl }) : tr("Bewertung") + " " + String(d.bewertung.toFixed(1)).replace(".", dez()) + " / 5"} · ${d.praeq ? tr("präqualifiziert") : tr("nicht präqualifiziert")}${d.auffaelligkeiten ? ` · ${tr("{n} Auffälligkeit(en)", { n: d.auffaelligkeiten })}` : ""}</dd>` : ""}</dl>
       <b class="hb-u">${tr("Warum Stufe {s}?", { s: x.stufeText })}</b><ul class="hb-regeln">${x.regeln.length ? x.regeln.map(r => `<li>${esc(trText(r))}</li>`).join("") : `<li>${tr("Wertgrenze des Regelwerks")}</li>`}</ul>
       ${x.verlauf.length ? `<b class="hb-u">${tr("Verlauf")}</b><ul class="hb-regeln">${x.verlauf.map(v => `<li>${esc(zeit(v.erstellt_am))} · ${esc(v.text)} · ${esc(v.benutzer)}${v.begruendung ? `: „${esc(v.begruendung)}“` : ""}</li>`).join("")}</ul>` : ""}
       ${quelle.demo || x.projekt.id === g().VPROJEKT ? `<button class="btn sm" data-open="${esc(x.bkp)}">${tr("Preisspiegel und Agenten im Cockpit")}</button>` : ""}

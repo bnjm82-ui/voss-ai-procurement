@@ -5,7 +5,7 @@
  * und Begehungen, Termine. Alles synthetisch, deterministisch (gleiche Daten bei jedem Aufruf).
  */
 import scenario from "./reference/scenario.json" with { type: "json" };
-import { plusTage, sollProzent, type Baustelle, type Mangel, type Tagebucheintrag, type Termin, type Werkvertrag, type Wetter } from "./baustelle.js";
+import { plusKalendertage, sollProzent, type Baustelle, type Mangel, type Tagebucheintrag, type Termin, type Werkvertrag, type Wetter } from "./baustelle.js";
 
 export const DEMO_STICHTAG = "2027-06-16";
 
@@ -57,8 +57,8 @@ export function demoBaustelle(): Baustelle {
   const rnd = zufall(24);
   const tage: string[] = [];
   // Wöchentlich (Freitag) seit Baubeginn, ab KW 22 jeden Arbeitstag
-  for (let d = "2027-03-05"; d < "2027-05-31"; d = plusTage(d, 7)) tage.push(d);
-  for (let d = "2027-05-31"; d <= DEMO_STICHTAG; d = plusTage(d, 1)) { const wt = new Date(d + "T00:00:00Z").getUTCDay(); if (wt >= 1 && wt <= 5) tage.push(d); }
+  for (let d = "2027-03-05"; d < "2027-05-31"; d = plusKalendertage(d, 7)) tage.push(d);
+  for (let d = "2027-05-31"; d <= DEMO_STICHTAG; d = plusKalendertage(d, 1)) { const wt = new Date(d + "T00:00:00Z").getUTCDay(); if (wt >= 1 && wt <= 5) tage.push(d); }
   const tagebuch: Tagebucheintrag[] = tage.map((datum, i) => {
     const aktiv = vertraege.filter(v => v.beginn <= datum && (v.vollendungAm ?? v.ende) >= datum && !(v.abnahmeAm && v.abnahmeAm <= datum));
     const monat = Number(datum.slice(5, 7)), basis = monat <= 3 ? 4 : monat === 4 ? 9 : monat === 5 ? 14 : 18;
