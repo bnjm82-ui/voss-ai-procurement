@@ -20,6 +20,7 @@ import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstelle
 import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 import { erstellePush, type PushDienst } from "./push.js";
 import { handyRouten } from "./routes/handy.js";
+import { abschlussRouten } from "./routes/abschluss.js";
 
 export interface Konfig {
   db: Db;
@@ -118,6 +119,7 @@ export async function baueApp(k: Konfig) {
   await app.register(schnittstellenRouten, { prefix: "/api" });
   await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
+  await app.register(abschlussRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }
