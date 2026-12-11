@@ -6,7 +6,7 @@
  * Geschäftsleitung. Jede Änderung und jeder Dokumentabruf steht im Prüfprotokoll bzw. im Zugriffsprotokoll.
  */
 import {
-  antragHindernis, berichtKennzahlen, DATENRAUM_IDS, DATENRAUM_ORDNER, kreditStand, NACHWEISE, prognose, PROGNOSE_REGELN, standardKredit,
+  antragHindernis, berichtKennzahlen, DATENRAUM_IDS, DATENRAUM_ORDNER, kreditStand, KREDIT_NACHWEISE, prognose, PROGNOSE_REGELN, standardKredit,
   type Baukredit, type BerichtKennzahlen, type PrognoseNachtrag, type NachweisArt, type PrognoseRegeln
 } from "@voss/core";
 import type { FastifyInstance } from "fastify";
@@ -27,7 +27,7 @@ export function heuteKw(demo: boolean, d = new Date()): number {
   return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
 }
 
-const NACHWEIS_ARTEN = Object.keys(NACHWEISE) as [NachweisArt, ...NachweisArt[]];
+const NACHWEIS_ARTEN = Object.keys(KREDIT_NACHWEISE) as [NachweisArt, ...NachweisArt[]];
 const Datum = z.string().regex(/^\d{4}-\d{2}-\d{2}/).max(30);
 const TrancheZ = z.object({
   nr: z.number().int().min(1).max(50),

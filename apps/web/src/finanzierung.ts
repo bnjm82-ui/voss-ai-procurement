@@ -7,7 +7,7 @@
  * Offline-Demo: fiktive Daten, Änderungen bleiben auf dem Gerät. Serverbetrieb: über die API, protokolliert.
  */
 import {
-  antragHindernis, berichtKennzahlen, DATENRAUM_ORDNER, demoFinanzierung, kreditStand, NACHWEISE, planFortschritt, prognose, PROGNOSE_REGELN,
+  antragHindernis, berichtKennzahlen, DATENRAUM_ORDNER, demoFinanzierung, kreditStand, KREDIT_NACHWEISE, planFortschritt, prognose, PROGNOSE_REGELN,
   type Baukredit, type BerichtKennzahlen, type DatenraumOrdner, type FinanzAmpel, type KreditStand, type PrognoseNachtrag, type NachweisArt,
   type Paket, type Prognose, type PrognoseRegeln, type TrancheStand, type TrancheStatus
 } from "@voss/core";
@@ -269,7 +269,7 @@ function trancheKarte(t: TrancheStand, s: FinStand) {
       <div class="amt">${fmt.chf(t.betrag)}<span class="fz-st ${t.status}">${tr(STATUS[t.status])}</span></div></div>
     <ul class="fz-nw">${t.nachweise.map(n => {
       const dok = n.dokument ? docs.find(x => x.id === n.dokument) : null;
-      return `<li><label><input type="checkbox" data-nw="${t.nr}:${n.art}" ${n.erfuellt ? "checked" : ""} ${frei ? "" : "disabled"}> ${tr(NACHWEISE[n.art])}</label>${n.erfuellt && n.datum ? `<small class="muted">${datum(n.datum)}</small>` : ""}${dok ? `<small><a href="#" data-dok="${dok.id}">${ico("doc")} ${esc(dok.name)}</a></small>` : frei && t.status !== "geplant" && docs.length ? `<select data-nwdok="${t.nr}:${n.art}" aria-label="${esc(tr("Dokument aus dem Datenraum"))}"><option value="">${tr("Beleg aus Datenraum…")}</option>${docs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>` : ""}</li>`;
+      return `<li><label><input type="checkbox" data-nw="${t.nr}:${n.art}" ${n.erfuellt ? "checked" : ""} ${frei ? "" : "disabled"}> ${tr(KREDIT_NACHWEISE[n.art])}</label>${n.erfuellt && n.datum ? `<small class="muted">${datum(n.datum)}</small>` : ""}${dok ? `<small><a href="#" data-dok="${dok.id}">${ico("doc")} ${esc(dok.name)}</a></small>` : frei && t.status !== "geplant" && docs.length ? `<select data-nwdok="${t.nr}:${n.art}" aria-label="${esc(tr("Dokument aus dem Datenraum"))}"><option value="">${tr("Beleg aus Datenraum…")}</option>${docs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>` : ""}</li>`;
     }).join("")}</ul>
     <div class="fz-tr-f">
       ${t.beantragt_am ? `<small class="muted">${tr("Beantragt am {d}", { d: datum(t.beantragt_am) })}</small>` : ""}
@@ -470,7 +470,7 @@ function abrufHtml(s: FinStand, t: TrancheStand) {
       <tr><th>${tr("Bisher ausbezahlt")}</th><td>${fmt.chf(s.kreditstand.ausbezahlt)}</td><th>${tr("Endkostenprognose")}</th><td>${fmt.chf(s.prognose.summe.prognose)} (${fmt.pct(s.prognose.summe.abwProzent)})</td></tr>
     </tbody></table>
     <h2>${tr("Nachweise")}</h2>
-    <table class="liste"><tbody>${t.nachweise.map(n => { const d = n.dokument ? docs.find(x => x.id === n.dokument) : null; return `<tr><td>${n.erfuellt ? "☑" : "☐"}</td><td>${tr(NACHWEISE[n.art])}</td><td>${d ? esc(d.name) + ` <small>(SHA-256 ${esc(d.sha256.slice(0, 12))}…)</small>` : n.datum ? datum(n.datum) : ""}</td></tr>`; }).join("")}</tbody></table>
+    <table class="liste"><tbody>${t.nachweise.map(n => { const d = n.dokument ? docs.find(x => x.id === n.dokument) : null; return `<tr><td>${n.erfuellt ? "☑" : "☐"}</td><td>${tr(KREDIT_NACHWEISE[n.art])}</td><td>${d ? esc(d.name) + ` <small>(SHA-256 ${esc(d.sha256.slice(0, 12))}…)</small>` : n.datum ? datum(n.datum) : ""}</td></tr>`; }).join("")}</tbody></table>
     <h2>${tr("Gesuch")}</h2><p>${tr("Wir ersuchen um Auszahlung der Tranche {n} über <b>{b}</b> gemäss Baukreditvertrag. Die Nachweise liegen im Datenraum des Projekts bereit.", { n: t.nr, b: fmt.chf(t.betrag) })}</p>
     <div class="unterschriften"><div>${tr("Bauherrschaft")}<br><br>${tr("Datum, Unterschrift")}</div><div>${tr("Bauleitung")}<br><br>${tr("Datum, Unterschrift")}</div></div>
     <footer>Voss AI Procurement${VDx.projekt.fiktiv ? " · " + tr("Alle Zahlen fiktiv (Demo).") : ""}</footer></article>`;

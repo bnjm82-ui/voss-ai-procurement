@@ -34,6 +34,7 @@ async function ladeAnsichten(ich?: Ich) {
   const handy = await import("./handy");
   handy.installiere(ich);
   installiereAbwicklung();
+  (await import("./abschluss")).installiere();
   // Als Handy-App gestartet: direkt in die Freigaben
   if (handy.startInFreigaben()) w.VSTART = "freigaben";
   await import("./legacy/app.js");

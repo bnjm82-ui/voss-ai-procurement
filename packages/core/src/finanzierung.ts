@@ -164,7 +164,7 @@ export function kwFuerFortschritt(P: Paket[], prozent: number): number | null {
 /* ---------- Baukredit ---------- */
 
 export type NachweisArt = "eigenmittel" | "baubewilligung" | "vergaben" | "versicherung" | "fortschritt" | "rechnungen" | "fotos" | "bauleitung" | "abnahme";
-export const NACHWEISE: Record<NachweisArt, string> = {
+export const KREDIT_NACHWEISE: Record<NachweisArt, string> = {
   eigenmittel: "Eigenmittel einbezahlt (Bankbeleg)",
   baubewilligung: "Rechtskräftige Baubewilligung",
   vergaben: "Vergaben und Werkverträge (Kostendach)",
