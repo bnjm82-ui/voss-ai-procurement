@@ -20,6 +20,7 @@ import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstelle
 import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 import { erstellePush, type PushDienst } from "./push.js";
 import { handyRouten } from "./routes/handy.js";
+import { baustelleRouten } from "./routes/baustelle.js";
 
 export interface Konfig {
   db: Db;
@@ -82,7 +83,7 @@ export async function baueApp(k: Konfig) {
         scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         // Die Cockpit-Ansichten setzen Stile direkt im HTML
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "blob:"],
+        imgSrc: ["'self'", "data:", "blob:"], // Baustellenfotos: Vorschau vor dem Hochladen (blob:)
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
@@ -118,6 +119,7 @@ export async function baueApp(k: Konfig) {
   await app.register(schnittstellenRouten, { prefix: "/api" });
   await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
+  await app.register(baustelleRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }
