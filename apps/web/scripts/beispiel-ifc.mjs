@@ -59,7 +59,8 @@ const klassiert = {};
 const klassiere = (el, code, name) => { bkpRef[code] ??= add(`IFCCLASSIFICATIONREFERENCE($,'${code}',${t(name)},${bkpSystem},$,$)`); (klassiert[code] ??= []).push(el); };
 const merkmalBkp = [];
 const mengen = [];
-const menge = (el, qto, name, wert) => mengen.push([el, qto, name, wert]);
+const menge = (el, qto, name, wert, vol = 0) => mengen.push([el, qto, name, wert, vol]);
+const aussen = [];
 
 const B = 18, T = 10, H = 3.0, D = 0.25, WA = 0.3, WI = 0.12;
 const geschosse = [];
@@ -73,13 +74,13 @@ for (let g = 0; g < 2; g++) {
 
   // Decke über dem Geschoss darunter bzw. Bodenplatte
   const decke = el("IFCSLAB", g === 0 ? "Bodenplatte" : "Geschossdecke", koerper(0, 0, -D, B, T, D, FARBE.beton), ",.FLOOR.");
-  klassiere(decke, "211", "Baumeisterarbeiten"); menge(decke, "Qto_SlabBaseQuantities", "NetArea", B * T);
+  klassiere(decke, "211", "Baumeisterarbeiten"); menge(decke, "Qto_SlabBaseQuantities", "NetArea", B * T, B * T * D);
 
   // Aussenwände (Mauerwerk/Beton)
   const hw = H - D;
   for (const [nm, x, y, w, d, l] of [["Aussenwand Süd", 0, 0, B, WA, B], ["Aussenwand Nord", 0, T - WA, B, WA, B], ["Aussenwand West", 0, WA, WA, T - 2 * WA, T - 2 * WA], ["Aussenwand Ost", B - WA, WA, WA, T - 2 * WA, T - 2 * WA]]) {
     const w0 = el("IFCWALL", nm, koerper(x, y, 0, w, d, hw, FARBE.beton), ",.STANDARD.", "Beton 30 cm");
-    klassiere(w0, "211", "Baumeisterarbeiten"); menge(w0, "Qto_WallBaseQuantities", "NetSideArea", l * hw);
+    klassiere(w0, "211", "Baumeisterarbeiten"); menge(w0, "Qto_WallBaseQuantities", "NetSideArea", l * hw, l * hw * WA); aussen.push(w0);
   }
   // Leichtbauwände (Gips), BKP als Merkmal
   for (const [nm, x, y, w, d, l] of [["Trennwand 1", 6 - WI / 2, WA, WI, T - 2 * WA, T - 2 * WA], ["Trennwand 2", 12 - WI / 2, WA, WI, T - 2 * WA, T - 2 * WA], ["Korridorwand", WA, 5 - WI / 2, 6 - WA, WI, 6 - WA]]) {
@@ -114,18 +115,23 @@ for (let g = 0; g < 2; g++) {
   const st = add(`IFCBUILDINGSTOREY(${guid()},$,${t("Dach")},$,$,${pl},$,$,.ELEMENT.,${f(2 * H)})`);
   geschosse.push(st);
   const dach = add(`IFCSLAB(${guid()},$,${t("Flachdach")},$,$,${platz(pl)},${koerper(-0.2, -0.2, -D, B + 0.4, T + 0.4, D + 0.3, FARBE.dach)},$,.ROOF.)`);
-  klassiere(dach, "224", "Bedachungsarbeiten"); menge(dach, "Qto_SlabBaseQuantities", "NetArea", (B + 0.4) * (T + 0.4));
+  klassiere(dach, "224", "Bedachungsarbeiten"); menge(dach, "Qto_SlabBaseQuantities", "NetArea", (B + 0.4) * (T + 0.4), (B + 0.4) * (T + 0.4) * D);
   add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid()},$,$,$,(${dach}),${st})`);
 }
 add(`IFCRELAGGREGATES(${guid()},$,$,$,${bau},(${geschosse.join(",")}))`);
 
 for (const [code, els] of Object.entries(klassiert)) add(`IFCRELASSOCIATESCLASSIFICATION(${guid()},$,$,$,(${els.join(",")}),${bkpRef[code]})`);
-const pset = add(`IFCPROPERTYSET(${guid()},$,'Pset_Beschaffung',$,(${add(`IFCPROPERTYSINGLEVALUE('BKP',$,IFCLABEL('271'),$)`)},${add(`IFCPROPERTYSINGLEVALUE(${t("Gewerk")},$,IFCLABEL(${t("Gipserarbeiten")}),$)`)}))`);
+const pset = add(`IFCPROPERTYSET(${guid()},$,'Pset_Beschaffung',$,(${add(`IFCPROPERTYSINGLEVALUE('BKP',$,IFCLABEL('271'),$)`)},${add(`IFCPROPERTYSINGLEVALUE('eBKP-H',$,IFCLABEL('G01.01'),$)`)},${add(`IFCPROPERTYSINGLEVALUE(${t("Gewerk")},$,IFCLABEL(${t("Gipserarbeiten")}),$)`)}))`);
 add(`IFCRELDEFINESBYPROPERTIES(${guid()},$,$,$,(${merkmalBkp.join(",")}),${pset})`);
-for (const [el, qto, nm, wert] of mengen) {
-  const q = add(`IFCELEMENTQUANTITY(${guid()},$,'${qto}',$,$,(${add(`IFCQUANTITYAREA('${nm}',$,$,${f(wert)},$)`)}))`);
+for (const [el, qto, nm, wert, vol] of mengen) {
+  const qs = [add(`IFCQUANTITYAREA('${nm}',$,$,${f(wert)},$)`), ...(vol ? [add(`IFCQUANTITYVOLUME('NetVolume',$,$,${f(vol)},$)`)] : [])];
+  const q = add(`IFCELEMENTQUANTITY(${guid()},$,'${qto}',$,$,(${qs.join(",")}))`);
   add(`IFCRELDEFINESBYPROPERTIES(${guid()},$,$,$,(${el}),${q})`);
 }
+
+// Aussenwände: Merkmal IsExternal (für die Kostenschätzung nach eBKP-H: Konstruktion plus Fassade)
+const wallCommon = add(`IFCPROPERTYSET(${guid()},$,'Pset_WallCommon',$,(${add("IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCBOOLEAN(.T.),$)")}))`);
+add(`IFCRELDEFINESBYPROPERTIES(${guid()},$,$,$,(${aussen.join(",")}),${wallCommon})`);
 
 const kopf = `ISO-10303-21;
 HEADER;

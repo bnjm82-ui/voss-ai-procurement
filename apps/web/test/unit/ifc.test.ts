@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { IfcAPI } from "web-ifc";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { schaetzeKosten } from "@voss/core";
 import { analysiere, dekodiere, jeBkp, regelBkp } from "../../src/ifc/analyse";
 
 describe("IFC-Analyse: Bauteile den BKP-Paketen zuordnen", () => {
@@ -35,6 +36,23 @@ describe("IFC-Analyse: Bauteile den BKP-Paketen zuordnen", () => {
     const L = analysiere(api, modell, { IFCWINDOW: "222", IFCWALL: "999" });
     expect(L.filter(b => b.typ === "IFCWINDOW").every(b => b.bkp === "222" && b.herkunft === "eigene")).toBe(true);
     expect(L.filter(b => b.typ === "IFCWALL").every(b => b.bkp === "211" || b.bkp === "271")).toBe(true);
+  });
+
+  it("liest eBKP-H-Merkmal, IsExternal und Volumen; schätzt die Kosten nach eBKP-H", () => {
+    const L = analysiere(api, modell);
+    expect(L.filter(b => b.bkp === "271").every(b => b.ebkp === "G01")).toBe(true);
+    const aw = L.filter(b => b.name.startsWith("Aussenwand"));
+    expect(aw.every(b => b.extern === true && b.volumen > 0)).toBe(true);
+    expect(L.find(b => b.name === "Innentür")!.extern).toBeUndefined();
+    const s = schaetzeKosten(L);
+    const p = Object.fromEntries(s.positionen.map(x => [x.id, x]));
+    expect(p["C02-wand"]!.bauteile).toBe(8);
+    expect(p["E02-fassade"]!.menge).toBeCloseTo(aw.reduce((a, b) => a + b.flaeche, 0), 1);
+    expect(p["E03-fenster"]!.menge).toBe(12);
+    expect(p["F01-dachhaut"]!.menge).toBeGreaterThan(180);
+    expect(s.gf).toBeCloseTo(2 * 18 * 10, 1);
+    expect(s.positionen.some(x => x.code === "G01" && x.quelle === "klassifikation")).toBe(true);
+    expect(s.total).toBeGreaterThan(s.bauwerk);
   });
 
   it("Geometrie: jedes Bauteil liefert Dreiecke", () => {

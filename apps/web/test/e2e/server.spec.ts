@@ -307,3 +307,15 @@ test("Freigaben per Handy: Passkey einrichten, danach Freigabe nur mit Bestätig
   await expect(page.locator("#view")).toContainText("bestätigt mit Passkey");
   expect(errs).toEqual([]);
 });
+
+test("Planung: Pläne aus dem Server, Einkauf darf Stufe B der Bauherrschaft nicht freigeben", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai", "/#/planung");
+  await expect(page.locator(".pl-reg")).toContainText("HLKS-301");
+  await expect(page.locator(".pl-reg tr", { hasText: "ARC-201" })).toContainText("Elias Lang");
+  await page.locator(".pl-offen", { hasText: "HLKS-301" }).getByRole("button", { name: "Geprüft, freigeben" }).click();
+  await page.locator(".modal .btn.pri").click();
+  await expect(page.locator(".toast")).toContainText("Freigabe gespeichert");
+  await expect(page.locator(".pl-offen", { hasText: "HLKS-301" })).toContainText("Sie dürfen diesen Schritt nicht freigeben");
+  expect(errs).toEqual([]);
+});

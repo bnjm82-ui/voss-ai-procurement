@@ -28,6 +28,7 @@ async function ladeAnsichten(ich?: Ich) {
   await import("./legacy/i18n.js");
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();
+  (await import("./planung")).installiere(ich);
   const handy = await import("./handy");
   handy.installiere(ich);
   // Als Handy-App gestartet: direkt in die Freigaben
