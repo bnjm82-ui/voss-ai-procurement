@@ -1,3 +1,4 @@
+import type { Ampel, Bonitaet, Scorecard } from "./bieterpruefung.js";
 import type { Bieter, LvZeile, Paket } from "./types.js";
 
 /** Deterministischer Zufallsgenerator (Park-Miller), damit Vergleiche reproduzierbar bleiben. */
@@ -21,6 +22,12 @@ export interface Angebot {
   /** Alle nicht angebotenen Positionen (echte Angebote) */
   fehlend?: number[];
   termin: number; quali: number; nachh: number;
+  /** Bieter-Performance aus früheren Aufträgen (liefert dann die Qualitätsnote) */
+  perf?: Scorecard;
+  /** Neueste Bonitätsauskunft */
+  boni?: Bonitaet;
+  /** Bonitätsampel für diesen Auftrag (Gelb, wenn der Auftragswert die Kreditlimite übersteigt) */
+  boniAmpel?: Ampel;
 }
 export interface Preisspiegel { p: Paket; pos: Position[]; bid: Angebot[]; kv: number; /** simuliert (Referenzszenario) oder aus eingelesenen Angeboten */ quelle?: "simuliert" | "angebote"; }
 
@@ -67,16 +74,19 @@ export function simulierePreisspiegel(p: Paket, lv: LvZeile[], bieter: Bieter[])
 export interface Gewichtung { preis: number; termin: number; quali: number; nachh: number; }
 export const GEWICHTUNG: Gewichtung = { preis: 60, termin: 20, quali: 15, nachh: 5 };
 
-export interface Rang { i: number; /** Preisnote 0..5 */ pr: number; /** Gesamtnote 0..5 */ s: number; /** Vergleichspreis inkl. Zuschlag für fehlende Positionen */ cmp: number; }
+export interface Rang { i: number; /** Preisnote 0..5 */ pr: number; /** Gesamtnote 0..5 */ s: number; /** Vergleichspreis inkl. Zuschlag für fehlende Positionen */ cmp: number; /** Bonität rot: nicht empfehlen, ans Ende der Rangliste */ gesperrt?: true; }
 
-/** Bewertet die Angebote nach Zuschlagskriterien; fehlende Positionen werden mit dem KV-Wert zugeschlagen. */
+/**
+ * Bewertet die Angebote nach Zuschlagskriterien; fehlende Positionen werden mit dem KV-Wert zugeschlagen.
+ * Bonität ist Eignung, nicht Zuschlagskriterium: Bieter mit roter Bonitätsampel stehen am Ende (gesperrt).
+ */
 export function bewertung(m: Preisspiegel, W: Gewichtung = GEWICHTUNG): Rang[] {
   const ws = W.preis + W.termin + W.quali + W.nachh || 1;
   const tots = m.bid.map(b => fehlendePositionen(b).reduce((t, j) => t + m.pos[j]!.kv * m.pos[j]!.q, b.total));
   const mn = Math.min(...tots);
   return m.bid
-    .map((b, i) => { const pr = (5 * mn) / tots[i]!; return { i, pr, s: (pr * W.preis + b.termin * W.termin + b.quali * W.quali + b.nachh * W.nachh) / ws, cmp: tots[i]! }; })
-    .sort((a, b) => b.s - a.s);
+    .map((b, i) => { const pr = (5 * mn) / tots[i]!; const r: Rang = { i, pr, s: (pr * W.preis + b.termin * W.termin + b.quali * W.quali + b.nachh * W.nachh) / ws, cmp: tots[i]! }; if (b.boniAmpel === "rot") r.gesperrt = true; return r; })
+    .sort((a, b) => Number(!!a.gesperrt) - Number(!!b.gesperrt) || b.s - a.s);
 }
 
 /** Bieter, die eine BKP-Nummer abdecken (auch über Obergruppen, z. B. "28" deckt "281"). */

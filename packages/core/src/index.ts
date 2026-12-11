@@ -5,6 +5,7 @@ export * from "./portfolio.js";
 export * from "./format.js";
 export * from "./csv.js";
 export * from "./angebote.js";
+export * from "./bieterpruefung.js";
 export * from "./nachhaltigkeit.js";
 export * from "./uebergabe.js";
 export * from "./zip.js";

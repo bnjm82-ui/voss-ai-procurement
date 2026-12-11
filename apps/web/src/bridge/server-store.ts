@@ -2,12 +2,15 @@
  * Datenspeicher im Serverbetrieb: gleiche Schnittstelle wie der lokale Speicher (window.VSTORE),
  * Importe gehen an die API, das Ergebnis ersetzt die geladenen Projektdaten.
  */
-import { parseCsv, type EingelesenesAngebot, type Szenario } from "@voss/core";
+import { parseCsv, type BieterPruefung, type EingelesenesAngebot, type Szenario } from "@voss/core";
 import { api, type Ich } from "../api";
 
 const PREFS = "voss.prefs";
 
-export function createServerStore(VD: Szenario, ich: Ich, projektId: string, angebote: Record<string, EingelesenesAngebot[]> = {}) {
+/** Prüfdaten vom Server (Bonität, Performance) mit dem eingestellten Bonitätsanbieter */
+export type ServerPruefung = BieterPruefung & { anbieter: { quelle: string; live: boolean } };
+
+export function createServerStore(VD: Szenario, ich: Ich, projektId: string, angebote: Record<string, EingelesenesAngebot[]> = {}, pruefung: ServerPruefung = { bonitaet: {}, performance: {}, anbieter: { quelle: "demo", live: false } }) {
   let prefs: Record<string, unknown> = {};
   try { prefs = JSON.parse(localStorage.getItem(PREFS) || "{}"); } catch { prefs = {}; }
   // Im Demo-Mandanten zeigen die Ansichten die Bieter als "Platzhalter", bis eine eigene Liste importiert ist
@@ -20,6 +23,8 @@ export function createServerStore(VD: Szenario, ich: Ich, projektId: string, ang
         const r = await api<{ anzahl: number; bieter: Szenario["BIETER"] }>("POST", "/api/bieter/import", { csv: text, dateiname });
         VD.BIETER.splice(0, VD.BIETER.length, ...r.bieter);
         eigeneBieter = true;
+        // Neue Bieternummern: Bonität und Bewertungen (über den Firmennamen zugeordnet) neu laden
+        try { Object.assign(pruefung, await api<ServerPruefung>("GET", "/api/bieter/pruefung")); } catch { /* bleibt beim alten Stand */ }
         return r.anzahl;
       }
       const r = await api<{ anzahl: number; lv: Szenario["LV"] }>("POST", `/api/projekte/${projektId}/lv/import`, { csv: text, dateiname });
@@ -31,6 +36,8 @@ export function createServerStore(VD: Szenario, ich: Ich, projektId: string, ang
     lv: (_k: string) => null,
     angebote: (k: string) => angebote[k],
     angeboteAlle: angebote,
+    pruefung: () => pruefung,
+    pruefungServer: pruefung,
     info: () => ({ bieter: eigeneBieter ? VD.BIETER.length : 0, lv: eigenesLv ? Object.keys(VD.LV).length : 0 }),
     /** Zurücksetzen gibt es im Serverbetrieb nicht: Importe sind protokolliert */
     reset: undefined,
