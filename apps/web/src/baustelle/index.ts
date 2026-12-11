@@ -63,7 +63,8 @@ function kurve(b: Baustelle, verlauf: ReturnType<typeof baustellenLage>["fortsch
   const x = (i: number) => L + (i / n) * (W - L - R), y = (v: number) => T + (1 - v / 100) * (H - T - B);
   const linie = (k: "soll" | "ist") => verlauf.map((p, i) => (p[k] == null ? null : `${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`)).filter(Boolean).join(" ");
   const heute = verlauf.findIndex(p => p.datum >= b.stichtag);
-  const ticks = verlauf.map((p, i) => (i % Math.max(1, Math.round(n / 8)) === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${tr("KW {kw}", { kw: p.kw })}</text>` : "")).join("");
+  const schritt = Math.max(1, Math.round(n / 8));
+  const ticks = verlauf.map((p, i) => (i % schritt === 0 && i <= n - schritt / 2 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${tr("KW {kw}", { kw: p.kw })}</text>` : "")).join("");
   const ist = verlauf.filter(p => p.ist != null), letzt = ist.at(-1);
   return `<svg class="bs-kurve" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("Baufortschritt Soll und Ist"))}">
     ${[0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}

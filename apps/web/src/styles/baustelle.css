@@ -166,3 +166,4 @@
   .bs-modal{padding:0}
   .bs-modal form{border-radius:0;min-height:100%}
 }
+.bs-filter select{font:inherit;font-size:13px;color:var(--ink);background:var(--s1);border:1px solid var(--line2);border-radius:9px;padding:7px 10px}

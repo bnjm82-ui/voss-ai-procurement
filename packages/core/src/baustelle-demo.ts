@@ -18,7 +18,7 @@ const VERTRAEGE: V[] = [
   ["112", "Alvero Rückbau AG", "2027-03-01", "2027-03-26", { vollendungAm: "2027-03-26", abnahmeAm: "2027-04-06", abnahmeNotiz: "Abgenommen ohne Mängel. Entsorgungsnachweise vollständig.", buergschaftBetrag: 10940, strafeProTag: 300, strafeMaxProzent: 10 }],
   ["211", "Kerran Bau AG", "2027-03-15", "2027-05-21", { vollendungAm: "2027-05-28", strafeProTag: 800, strafeMaxProzent: 10 }],
   ["254", "Wendal Sanitär AG", "2027-03-29", "2027-07-16", { strafeProTag: 400, strafeMaxProzent: 8 }],
-  ["224", "Brenta Gebäudehülle AG", "2027-04-05", "2027-05-14", { vollendungAm: "2027-05-14", abnahmeAm: "2027-05-25", abnahmeNotiz: "Abgenommen mit zwei Mängeln (Protokoll Nr. 224-01).", buergschaftBetrag: 14980, strafeProTag: 500, strafeMaxProzent: 10 }],
+  ["224", "Brenta Gebäudehülle AG", "2027-04-05", "2027-05-14", { vollendungAm: "2027-05-14", abnahmeAm: "2027-05-25", abnahmeNotiz: "Abgenommen mit zwei Mängeln (Protokoll 224-01).", buergschaftBetrag: 14980, strafeProTag: 500, strafeMaxProzent: 10 }],
   ["232", "Quarnet Elektro AG", "2027-04-05", "2027-08-27", { strafeProTag: 600, strafeMaxProzent: 10 }],
   ["242", "Helvara Haustechnik AG", "2027-04-05", "2027-07-30", { strafeProTag: 400, strafeMaxProzent: 10 }],
   ["244", "Montrel Haustechnik AG", "2027-04-19", "2027-08-13", { strafeProTag: 500, strafeMaxProzent: 10 }],
@@ -71,7 +71,7 @@ export function demoBaustelle(): Baustelle {
     }).filter(x => x.prozent > 0) : [];
     const haupt = aktiv.filter(v => v.bkp !== "13").slice(-3);
     const behinderung = datum === "2027-06-10" ? "Sturmböen ab 10 Uhr: Kranarbeiten eingestellt, Fenstermontage Fassade Nord unterbrochen (4 Stunden)."
-      : datum === "2027-04-16" ? "Lieferung Heizungsverteiler um eine Woche verschoben (Lieferant). Montage Verteiler 1.–3. OG verschiebt sich." : "";
+      : datum === "2027-04-16" ? "Lieferung Heizungsverteiler um eine Woche verschoben (Lieferant). Montage der Verteiler verschiebt sich entsprechend." : "";
     const besonderes = datum === "2027-06-14" ? "Bauherrensitzung: Musterwohnung 2.04 besichtigt, Farbkonzept freigegeben."
       : datum === "2027-06-03" ? "Fensterlieferung Fassade Süd unvollständig: 14 von 22 Elementen geliefert. Restlieferung angekündigt für KW 24."
       : datum === "2027-05-25" ? "Abnahme Flachdach mit Bauherrschaft und Unternehmer: zwei Mängel protokolliert."

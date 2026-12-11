@@ -8,7 +8,7 @@ const T: [string, string, string, string][] = [
   ["Vertragstermin überschritten", "Délai contractuel dépassé", "Termine contrattuale superato", "Contract deadline exceeded"],
   ["Vertragstermin gefährdet", "Délai contractuel compromis", "Termine contrattuale a rischio", "Contract deadline at risk"],
   ["Fertigstellung laut Werkvertrag", "Achèvement selon le contrat d'entreprise", "Ultimazione secondo il contratto d'appalto", "Completion under the works contract"],
-  ["Konventionalstrafe bei der Abnahme vorbehalten", "Réserver la peine conventionnelle à la réception", "Riservare la penale al collaudo", "Reserve the contractual penalty at handover"],
+  ["Konventionalstrafe bei der Abnahme vorbehalten", "Réserver la peine conventionnelle à la réception", "Riservare la pena convenzionale al collaudo", "Reserve the contractual penalty at handover"],
   ["Gemeinsame Prüfung und Abnahme", "Vérification commune et réception", "Verifica comune e collaudo", "Joint inspection and handover"],
   ["Ende der Garantiefrist (2 Jahre)", "Fin du délai de garantie (2 ans)", "Fine del termine di garanzia (2 anni)", "End of the warranty period (2 years)"],
   ["Solidarbürgschaft läuft ab", "Le cautionnement solidaire expire", "La fideiussione solidale scade", "Joint guarantee expires"],

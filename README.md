@@ -28,6 +28,15 @@ Grundlage ist das **Cockpit 2.0**. Ziel ist ein marktreifes Produkt: zuerst als 
 - **Status** (`#/status`, öffentlich `GET /api/status`): Gerät, Server, Datenbank und KI live geprüft.
 - Kontaktangaben über `SUPPORT_EMAIL`, `SUPPORT_TELEFON`, `SUPPORT_ZEITEN`, `STATUS_URL`, sonst Platzhalter. Service-Zusagen nur als **Entwurf**: [docs/SLA-ENTWURF.md](docs/SLA-ENTWURF.md). Details: [docs/SUPPORT.md](docs/SUPPORT.md).
 
+## Baustelle: Bautagebuch, Mängel, Fristen
+
+- **Bautagebuch** (`#/baustelle?tab=tagebuch`): ein Eintrag je Tag mit Wetter, Personal je Unternehmer, Arbeiten, Behinderungen und **Fotos vom Handy** (Kamera direkt aus der App, verkleinert auf 1600 px). Einträge sind unveränderbar, Ergänzungen als Nachtrag; alles im Prüfprotokoll.
+- **Baufortschritt**: Leistungsstand je Gewerk aus dem Tagebuch gegen das Soll aus dem Terminprogramm, gewichtet mit dem Werkpreis, Prognose des Fertigstellungstermins. Für Berichte: `GET /api/projekte/:pid/baustelle/lage` bzw. `/fortschritt`, in der Oberfläche `window.VBAUSTELLE.lage()`.
+- **Mängel** (`tab=maengel`): Erfassung bei Abnahme, Begehung oder in der Garantiezeit mit Foto, Schwere, Behebungsfrist, Status (offen, behoben gemeldet, erledigt, bestritten) und Verlauf; verknüpft mit der Garantie des Werkvertrags.
+- **Fristen & Verträge** (`tab=fristen`): Werkverträge mit Vertragstermin, Konventionalstrafe (Satz, Obergrenze), Vollendung, Abnahme, Solidarbürgschaft. Daraus berechnet: drohende und aufgelaufene Konventionalstrafen (SIA 118 Art. 98), Vorbehalt bei der Abnahme (OR Art. 160 Abs. 2), Abnahme innert Monatsfrist (Art. 158), Garantiefrist 2 Jahre (Art. 172), Verjährung 5 Jahre (Art. 180), Rüge innert 60 Tagen (OR Art. 367 Abs. 1bis, seit 2026), Mängel- und eigene Termine.
+- **Warnungen**: Der Server prüft stündlich und meldet überfällige und in 7 Tagen fällige Fristen einmal je Tag per Push und E-Mail an Geschäftsleitung und Einkaufsleitung (`FRISTEN_ERINNERUNG=0` schaltet ab). Demo-Mandanten haben einen festen Stichtag (16.06.2027) und melden nur auf Knopfdruck.
+- Rechte: Lesen alle; Tagebuch, Mängel, Fotos, Termine ab Einkauf; Werkverträge, Abnahme und das Abschliessen von Mängeln ab Einkaufsleitung. Hilfe für die Fristenkontrolle, keine Rechtsberatung.
+
 ## KI-Agenten
 
 | Agent | Aufgabe |
@@ -110,6 +119,7 @@ POSTGRES_PASSWORD=… DEMO_PASSWORT=… docker compose up --build   # http://loc
 | `SIMAP` | `demo` zeigt fiktive Ausschreibungen statt simap.ch (Standard: live, der Server braucht Zugriff auf www.simap.ch) |
 | `PORT`, `HOST`, `WEB_DIR` | Netzwerk und Ort der gebauten Web-App |
 | `SUPPORT_EMAIL`, `SUPPORT_TELEFON`, `SUPPORT_ZEITEN`, `STATUS_URL` | Kontaktangaben im Hilfe-Center und Link zur öffentlichen Statusseite (ohne: Platzhalter) |
+| `FRISTEN_ERINNERUNG` | `0` schaltet die stündliche Fristen-Erinnerung der Baustelle (Push und E-Mail) ab |
 
 Sicherheit: Zwei-Faktor-Anmeldung (Authenticator-App, je Mandant als Pflicht einstellbar), Passwort-Reset durch die Administration mit Einmal-Passwort, Datenexport je Mandant, Prüfprotokoll als CSV. Details: [docs/SICHERHEIT.md](docs/SICHERHEIT.md), [docs/DATENSCHUTZ.md](docs/DATENSCHUTZ.md), Betrieb mit Sicherung, Wiederherstellung und Notfällen: [docs/BETRIEB.md](docs/BETRIEB.md).
 

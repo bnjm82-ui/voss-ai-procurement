@@ -108,6 +108,13 @@ describe("Baustelle", () => {
     expect((await e.post(url("/fristen/erinnern"))).statusCode).toBe(403);
   });
 
+  it("Datenexport enthält die Baustelle samt Fotos", async () => {
+    const x = (await (await T.als("admin@demo.voss.ai")).get("/api/mandant/export")).json();
+    expect(x.baustelle.werkvertraege.length).toBeGreaterThanOrEqual(12);
+    expect(x.baustelle.maengel.length).toBeGreaterThanOrEqual(9);
+    expect(x.baustelle.baufotos[0].daten_base64.replace(/\s/g, "")).toBe(JPEG);
+  });
+
   it("andere Mandanten sehen nichts", async () => {
     const r = await T.app.inject({ method: "GET", url: url() });
     expect(r.statusCode).toBe(401);
