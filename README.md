@@ -44,6 +44,17 @@ Die Agenten nutzen die Claude-API (Modell `claude-opus-5-5`, strukturierte Ausga
 - **Bestangebot**: Sobald Angebote eingelesen sind, gilt der Betrag des bestplatzierten Bieters als Angebot des Pakets; damit folgt die Freigabestufe dem echten Wert.
 - **Exporte**: Preisspiegel je Paket und alle Vergaben eines Projekts als CSV (Excel-tauglich, gegen Formel-Einschleusung geschützt); Vergabeantrag je Paket zum Drucken oder als PDF (Browser-Druck) mit Vergleich, Analyse, bisherigen Entscheiden und Unterschriftsfeldern.
 
+## Finanzen für Banken und Investoren
+
+Ansicht „Finanzen“ (`#/finanzen`), lesbar auch mit der Rolle „Nur lesen“ (Investoren, Banken):
+
+- **Endkosten- und Terminprognose**: Vergaben zum Vergabebetrag, offene Pakete zum Bestangebot, genehmigte und gewichtete offene Nachträge, Reserve. Ampel für Kosten und Termin (Schwellen einstellbar), Herleitung als Brückendiagramm, Verlauf je Monatsbericht, Prognose je BKP-Paket. Überschrittene Bestellfristen verschieben die Montage.
+- **Baukredit**: Kreditlimite, Eigenmittel, fünf Tranchen nach Baufortschritt mit Nachweisen (Baubewilligung, Rechnungen, Fotos, Bestätigung Bauleitung usw., belegbar mit Dokumenten aus dem Datenraum). Beantragen und Auszahlungen verbuchen nur die Geschäftsleitung; Abrufgesuch an die Bank zum Drucken. Deckung Eigenmittel + Kredit gegen Prognose.
+- **Investoren-Monatsbericht**: Ampeln, Zusammenfassung, Kennzahlen gegen Vormonat, Prognose, Mittelabfluss, Baukredit, Risiken, Governance, Datenraum-Index; drucken oder als PDF speichern. Beim Ausstellen werden die Kennzahlen eingefroren (Archiv, Prüfprotokoll).
+- **Datenraum** für Due Diligence: Ordner nach üblicher Gliederung, Versionen, SHA-256-Prüfsumme, vertrauliche Dokumente, jeder Abruf im Zugriffsprotokoll; Auslieferung immer als Download.
+
+Nachträge kommen aus der Nachtragsprüfung (`window.VNACHTRAEGE`, serverseitig `ladeNachtraegeFuerPrognose`), sobald diese Daten auf dem Server liegen. Migration `011_finanzierung.sql`.
+
 ## Schnittstellen
 
 Alles in der Verwaltung unter „Schnittstellen“, Details in [docs/SCHNITTSTELLEN.md](docs/SCHNITTSTELLEN.md).
