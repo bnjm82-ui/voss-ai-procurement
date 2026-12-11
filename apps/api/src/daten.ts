@@ -33,7 +33,7 @@ export async function ladeLv(db: Db, mandantId: string, projektId: string): Prom
 
 export async function ladeBieter(db: Db, mandantId: string): Promise<Bieter[]> {
   return db.query<Bieter>(
-    `SELECT nr AS id, name, ort, kanton AS kt, land, bkp, praeq, bewertung AS rating, iso, nachh, reakt, auftraege AS auftr, neu
+    `SELECT nr AS id, name, ort, kanton AS kt, land, bkp, praeq, bewertung AS rating, iso, nachh, reakt, auftraege AS auftr, neu, uid
        FROM bieter WHERE mandant_id = $1 ORDER BY nr`, [mandantId]);
 }
 
@@ -41,9 +41,9 @@ export async function ersetzeBieter(db: Db, mandantId: string, liste: Bieter[]):
   await db.query("DELETE FROM bieter WHERE mandant_id = $1", [mandantId]);
   for (const b of liste)
     await db.query(
-      `INSERT INTO bieter (mandant_id, nr, name, ort, kanton, land, bkp, praeq, bewertung, iso, nachh, reakt, auftraege, neu)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-      [mandantId, b.id, b.name, b.ort, b.kt, b.land, b.bkp, b.praeq, b.rating, b.iso, b.nachh, b.reakt, b.auftr, b.neu]);
+      `INSERT INTO bieter (mandant_id, nr, name, ort, kanton, land, bkp, praeq, bewertung, iso, nachh, reakt, auftraege, neu, uid)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [mandantId, b.id, b.name, b.ort, b.kt, b.land, b.bkp, b.praeq, b.rating, b.iso, b.nachh, b.reakt, b.auftr, b.neu, b.uid ?? null]);
 }
 
 /** Ersetzt die LV-Positionen der BKP-Nummern, die in der Datei vorkommen; andere bleiben unverändert. */

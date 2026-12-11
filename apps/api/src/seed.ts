@@ -1,5 +1,5 @@
 /** Legt einen Mandanten an, optional mit dem fiktiven Referenzszenario aus Cockpit 2.0 als Demo. */
-import { REFERENZSZENARIO as S, regelwerk } from "@voss/core";
+import { REFERENZSZENARIO as S, demoAuftragsbewertungen, demoBonitaet, regelwerk } from "@voss/core";
 import { protokolliere } from "./audit.js";
 import { hashPasswort } from "./auth/passwort.js";
 import type { Rolle } from "./auth/rollen.js";
@@ -43,6 +43,15 @@ export async function seedDemo(db: Db, passwort: string): Promise<{ mandantId: s
         [mandantId, pr!.id, k.k, k.n, k.q, k.a, k.b, k.o, k.kr, k.nw, k.lz, k.mk, k.src, k.sp]);
     await ersetzeLv(t, mandantId, pr!.id, S.LV);
     await ersetzeBieter(t, mandantId, S.BIETER);
+    // Fiktive Bonitätsauskünfte und Bewertungen früherer Aufträge (Bieterprüfung)
+    const boni = S.BIETER.map(b => ({ ...demoBonitaet(b), name: b.name }));
+    await t.query(`INSERT INTO bonitaet (mandant_id, bieter_name, quelle, stand, score, ampel, daten)
+      SELECT $1, x->>'name', x->>'quelle', (x->>'stand')::date, (x->>'score')::int, x->>'ampel', x - 'name' FROM jsonb_array_elements($2::jsonb) x`, [mandantId, JSON.stringify(boni)]);
+    await t.query(`UPDATE bieter b SET uid = x->>'uid' FROM jsonb_array_elements($2::jsonb) x WHERE b.mandant_id = $1 AND b.name = x->>'name'`, [mandantId, JSON.stringify(boni)]);
+    const bew = S.BIETER.flatMap(b => demoAuftragsbewertungen(b).map(x => ({ ...x, name: b.name })));
+    await t.query(`INSERT INTO auftragsbewertung (mandant_id, bieter_name, projekt, bkp, abgeschlossen, auftragswert_chf, termintreue, qualitaet, kostentreue, nachtraege_prozent, maengel, kommentar)
+      SELECT $1, x->>'name', x->>'projekt', x->>'bkp', (x->>'abgeschlossen')::date, (x->>'auftragswert_chf')::numeric, (x->>'termintreue')::int, (x->>'qualitaet')::int, (x->>'kostentreue')::int,
+             (x->>'nachtraege_prozent')::numeric, (x->>'maengel')::int, 'Demo (fiktiv)' FROM jsonb_array_elements($2::jsonb) x`, [mandantId, JSON.stringify(bew)]);
     await protokolliere(t, { mandant_id: mandantId, benutzer_id: null, aktion: "demo.geladen", objekt: p.name, details: { pakete: S.P.length, bieter: S.BIETER.length } });
     return pr!.id;
   });
