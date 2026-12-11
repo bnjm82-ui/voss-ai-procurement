@@ -149,6 +149,89 @@ const T: Record<Exclude<Sprache, "de">, Record<string, string>> = {
   }
 };
 
+/** Texte der Bieterprüfung (Bonität, Performance) */
+const T_PRUEFUNG: Record<Exclude<Sprache, "de">, Record<string, string>> = {
+  fr: {
+    "Bonität kritisch": "Solvabilité critique",
+    "{b}: Bonitätsindex {s} von 100 ({q}, Stand {d}). Nicht empfohlen, Vergabe nur mit Begründung.": "{b} : indice de solvabilité {s} sur 100 ({q}, état au {d}). Non recommandé, adjudication uniquement avec justification.",
+    "Bonität eingeschränkt": "Solvabilité limitée",
+    "{b}: Auftragswert {v} über der empfohlenen Kreditlimite von {l}.": "{b} : montant du marché {v} supérieur à la limite de crédit recommandée de {l}.",
+    "{b}: Bonitätsindex {s} von 100.": "{b} : indice de solvabilité {s} sur 100.",
+    "Sicherheit verlangen (z. B. Erfüllungsgarantie 10 %).": "Exiger une sûreté (p. ex. garantie de bonne exécution 10 %).",
+    "Schwache Performance": "Performance faible",
+    "{b}: Note {g} aus {n} Aufträgen, Termintreue {t}, Nachträge Ø {p} %, Mängel Ø {m} je Abnahme.": "{b} : note {g} sur {n} mandats, respect des délais {t}, avenants Ø {p} %, défauts Ø {m} par réception.",
+    "Bonität nicht geprüft": "Solvabilité non vérifiée",
+    "{b}: Für den Bestbieter liegt keine Bonitätsauskunft vor. Vor der Vergabe einholen.": "{b} : aucun renseignement de solvabilité pour le meilleur soumissionnaire. À obtenir avant l'adjudication.",
+    " Performance aus {n} früheren Aufträgen: Note {g} von 5.": " Performance sur {n} mandats antérieurs : note {g} sur 5.",
+    "Bonität gut.": "Solvabilité bonne.",
+    "Bonität eingeschränkt: Sicherheit verlangen.": "Solvabilité limitée : exiger une sûreté.",
+    "Bonität kritisch: Vergabe nur mit Begründung.": "Solvabilité critique : adjudication uniquement avec justification.",
+    " Bieter mit kritischer Bonität wurden nicht berücksichtigt.": " Les soumissionnaires à solvabilité critique n'ont pas été retenus.",
+    "Handelsregister: in Liquidation": "Registre du commerce : en liquidation",
+    "{n} Betreibung(en) in den letzten 24 Monaten": "{n} poursuite(s) au cours des 24 derniers mois",
+    "Zahlungen an Lieferanten teilweise verzögert": "Paiements aux fournisseurs parfois en retard",
+    "Zahlungsverhalten schlecht": "Comportement de paiement mauvais",
+    "Junges Unternehmen (unter 3 Jahre)": "Jeune entreprise (moins de 3 ans)",
+    "Nur Handelsregister geprüft, keine Bonitätsauskunft": "Seul le registre du commerce a été vérifié, pas de renseignement de solvabilité",
+    "Firma im Handelsregister nicht gefunden": "Entreprise introuvable au registre du commerce"
+  },
+  it: {
+    "Bonität kritisch": "Solvibilità critica",
+    "{b}: Bonitätsindex {s} von 100 ({q}, Stand {d}). Nicht empfohlen, Vergabe nur mit Begründung.": "{b}: indice di solvibilità {s} su 100 ({q}, stato al {d}). Non raccomandato, aggiudicazione solo con motivazione.",
+    "Bonität eingeschränkt": "Solvibilità limitata",
+    "{b}: Auftragswert {v} über der empfohlenen Kreditlimite von {l}.": "{b}: valore della commessa {v} superiore al limite di credito raccomandato di {l}.",
+    "{b}: Bonitätsindex {s} von 100.": "{b}: indice di solvibilità {s} su 100.",
+    "Sicherheit verlangen (z. B. Erfüllungsgarantie 10 %).": "Richiedere una garanzia (p. es. garanzia di buona esecuzione 10 %).",
+    "Schwache Performance": "Performance debole",
+    "{b}: Note {g} aus {n} Aufträgen, Termintreue {t}, Nachträge Ø {p} %, Mängel Ø {m} je Abnahme.": "{b}: nota {g} su {n} commesse, rispetto dei termini {t}, aggiunte Ø {p} %, difetti Ø {m} per collaudo.",
+    "Bonität nicht geprüft": "Solvibilità non verificata",
+    "{b}: Für den Bestbieter liegt keine Bonitätsauskunft vor. Vor der Vergabe einholen.": "{b}: nessuna informazione sulla solvibilità per il miglior offerente. Da richiedere prima dell'aggiudicazione.",
+    " Performance aus {n} früheren Aufträgen: Note {g} von 5.": " Performance da {n} commesse precedenti: nota {g} su 5.",
+    "Bonität gut.": "Solvibilità buona.",
+    "Bonität eingeschränkt: Sicherheit verlangen.": "Solvibilità limitata: richiedere una garanzia.",
+    "Bonität kritisch: Vergabe nur mit Begründung.": "Solvibilità critica: aggiudicazione solo con motivazione.",
+    " Bieter mit kritischer Bonität wurden nicht berücksichtigt.": " Gli offerenti con solvibilità critica non sono stati considerati.",
+    "Handelsregister: in Liquidation": "Registro di commercio: in liquidazione",
+    "{n} Betreibung(en) in den letzten 24 Monaten": "{n} esecuzione/i negli ultimi 24 mesi",
+    "Zahlungen an Lieferanten teilweise verzögert": "Pagamenti ai fornitori talvolta in ritardo",
+    "Zahlungsverhalten schlecht": "Comportamento di pagamento scarso",
+    "Junges Unternehmen (unter 3 Jahre)": "Impresa giovane (meno di 3 anni)",
+    "Nur Handelsregister geprüft, keine Bonitätsauskunft": "Verificato solo il registro di commercio, nessuna informazione sulla solvibilità",
+    "Firma im Handelsregister nicht gefunden": "Ditta non trovata nel registro di commercio"
+  },
+  en: {
+    "Bonität kritisch": "Credit rating critical",
+    "{b}: Bonitätsindex {s} von 100 ({q}, Stand {d}). Nicht empfohlen, Vergabe nur mit Begründung.": "{b}: credit score {s} of 100 ({q}, as of {d}). Not recommended, award only with justification.",
+    "Bonität eingeschränkt": "Credit rating limited",
+    "{b}: Auftragswert {v} über der empfohlenen Kreditlimite von {l}.": "{b}: contract value {v} above the recommended credit limit of {l}.",
+    "{b}: Bonitätsindex {s} von 100.": "{b}: credit score {s} of 100.",
+    "Sicherheit verlangen (z. B. Erfüllungsgarantie 10 %).": "Require security (e.g. 10 % performance bond).",
+    "Schwache Performance": "Weak performance",
+    "{b}: Note {g} aus {n} Aufträgen, Termintreue {t}, Nachträge Ø {p} %, Mängel Ø {m} je Abnahme.": "{b}: score {g} from {n} contracts, schedule adherence {t}, change orders avg {p} %, defects avg {m} per handover.",
+    "Bonität nicht geprüft": "Credit rating not checked",
+    "{b}: Für den Bestbieter liegt keine Bonitätsauskunft vor. Vor der Vergabe einholen.": "{b}: no credit report for the best bidder. Obtain one before awarding.",
+    " Performance aus {n} früheren Aufträgen: Note {g} von 5.": " Performance from {n} previous contracts: score {g} of 5.",
+    "Bonität gut.": "Credit rating good.",
+    "Bonität eingeschränkt: Sicherheit verlangen.": "Credit rating limited: require security.",
+    "Bonität kritisch: Vergabe nur mit Begründung.": "Credit rating critical: award only with justification.",
+    " Bieter mit kritischer Bonität wurden nicht berücksichtigt.": " Bidders with a critical credit rating were not considered.",
+    "Handelsregister: in Liquidation": "Commercial register: in liquidation",
+    "{n} Betreibung(en) in den letzten 24 Monaten": "{n} debt enforcement(s) in the last 24 months",
+    "Zahlungen an Lieferanten teilweise verzögert": "Payments to suppliers sometimes delayed",
+    "Zahlungsverhalten schlecht": "Poor payment behaviour",
+    "Junges Unternehmen (unter 3 Jahre)": "Young company (under 3 years)",
+    "Nur Handelsregister geprüft, keine Bonitätsauskunft": "Commercial register checked only, no credit report",
+    "Firma im Handelsregister nicht gefunden": "Company not found in the commercial register"
+  }
+};
+for (const sp of ["fr", "it", "en"] as const) Object.assign(T[sp], T_PRUEFUNG[sp]);
+
+/** Hinweis aus einer Bonitätsauskunft übersetzen (auch mit Zahl, z. B. „2 Betreibung(en) …“) */
+export function hinweis(s: Sprache, h: string): string {
+  const m = /^(\d+) Betreibung\(en\) in den letzten 24 Monaten$/.exec(h);
+  return m ? t(s, "{n} Betreibung(en) in den letzten 24 Monaten", { n: m[1] }) : t(s, h);
+}
+
 /** Übersetzt einen deutschen Text; Platzhalter {name} aus p. Ohne Eintrag bleibt der deutsche Text. */
 export function t(s: Sprache, de: string, p?: Record<string, unknown>): string {
   const x = s === "de" ? de : T[s][de] ?? de;

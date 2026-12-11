@@ -15,6 +15,7 @@ import { ich } from "./auth.js";
 import { sprache, t, type Sprache } from "../sprache.js";
 import { BestaetigungBody, verlangeBestaetigung } from "../auth/bestaetigung.js";
 import { ladeAnalysen, ladeAngebote, preisspiegelFuer } from "./ki.js";
+import { ladePruefung } from "./bieterpruefung.js";
 
 const ART_TEXT = { freigabe: "Freigegeben", verhandeln: "Zurück an Verhandlung", ablehnen: "Abgelehnt, Neuausschreibung" } as const;
 const ProjektParam = z.object({ pid: z.uuid() });
@@ -48,12 +49,14 @@ export async function apiRouten(app: FastifyInstance) {
     const { pid } = ProjektParam.parse(req.params);
     const p = await projektVon(db, b.mandant_id, pid);
     const [P, LV, BIETER, rw, E, A, AN] = await Promise.all([ladePakete(db, b.mandant_id, pid), ladeLv(db, b.mandant_id, pid), ladeBieter(db, b.mandant_id), ladeRegelwerk(db, b.mandant_id), entscheide(db, b.mandant_id, pid), ladeAngebote(db, b.mandant_id, pid), ladeAnalysen(db, b.mandant_id, pid)]);
+    const pruefung = await ladePruefung(db, b.mandant_id, BIETER);
     return {
       ich: ich(b),
       projekt: { id: p.id, name: p.name, kurz: p.kurz, ort: p.ort, ...p.daten },
       regelwerk: rw,
       P: P.map(({ id: _id, ...rest }) => rest),
-      LV, BIETER, entscheide: E, angebote: A, analysen: AN, ki: { aktiv: app.ki.aktiv }
+      LV, BIETER, entscheide: E, angebote: A, analysen: AN, ki: { aktiv: app.ki.aktiv },
+      pruefung: { ...pruefung, anbieter: { quelle: app.bonitaet.quelle, live: app.bonitaet.live } }
     };
   });
 
@@ -66,7 +69,7 @@ export async function apiRouten(app: FastifyInstance) {
     if (!p) throw new Fehler(404, "Paket nicht gefunden");
     const [rw, m] = await Promise.all([ladeRegelwerk(db, b.mandant_id), preisspiegelFuer(db, b.mandant_id, pid, p)]);
     const f = freigabestufe(p, rw);
-    return { paket: p, freigabe: { stufe: STUFE[f.l], wer: wer(f.l), regeln: f.f }, preisspiegel: { quelle: m.quelle, pos: m.pos, angebote: m.bid.map(x => ({ bieter: x.name, total: x.total, ep: x.ep, auffaelligkeiten: x.flags, fehlend: x.missing })) }, rangliste: bewertung(m) };
+    return { paket: p, freigabe: { stufe: STUFE[f.l], wer: wer(f.l), regeln: f.f }, preisspiegel: { quelle: m.quelle, pos: m.pos, angebote: m.bid.map(x => ({ bieter: x.name, total: x.total, ep: x.ep, auffaelligkeiten: x.flags, fehlend: x.missing, bonitaet: x.boni ? { ampel: x.boniAmpel, score: x.boni.score, stand: x.boni.stand, quelle: x.boni.quelle } : null, performance: x.perf ?? null })) }, rangliste: bewertung(m) };
   });
 
   /* ---------- Freigaben ---------- */
@@ -106,14 +109,17 @@ export async function apiRouten(app: FastifyInstance) {
       if (vorab) await t.query("SELECT id FROM paket WHERE id = $1 FOR UPDATE", [vorab.id]);
       const { p, f } = await pruefe(t);
       const m = await preisspiegelFuer(t, b.mandant_id, pid, p);
-      const best = m.bid.length ? m.bid[bewertung(m)[0]!.i]! : null;
+      const R0 = m.bid.length ? bewertung(m)[0]! : null, best = R0 ? m.bid[R0.i]! : null;
+      // Bonität rot (alle Bieter kritisch): Freigabe nur mit Begründung im Prüfprotokoll
+      if (art === "freigabe" && R0?.gesperrt && !begruendung) throw new Fehler(400, "Bonität des Bieters kritisch: Freigabe nur mit Begründung");
       const [ana] = await t.query<{ bieter: string | null }>("SELECT ergebnis->'empfehlung'->>'bieter' AS bieter FROM ki_lauf WHERE paket_id = $1 AND art = 'analyse' AND status = 'ok' ORDER BY erstellt_am DESC LIMIT 1", [p.id]);
       const [e] = await t.query<{ id: string; erstellt_am: string }>(
         `INSERT INTO entscheid (mandant_id, paket_id, art, stufe, regeln, begruendung, bieter_name, betrag, benutzer_id, bestaetigt, quelle)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, erstellt_am`,
         [b.mandant_id, p.id, art, f.l, f.f, begruendung, best?.name ?? null, best?.total ?? null, b.id, bestaetigt, quelle]);
       await protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: `entscheid.${art}`, objekt: `BKP ${bkp}`,
-        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null, bestaetigt, quelle } });
+        details: { projekt: pid, stufe: STUFE[f.l], regeln: f.f, bieter: best?.name ?? null, betrag: best ? Math.round(best.total * 100) / 100 : null, begruendung, preisspiegel: m.quelle, ki_empfehlung: ana?.bieter ?? null, bestaetigt, quelle,
+          bonitaet: best?.boni ? { ampel: best.boniAmpel, score: best.boni.score, stand: best.boni.stand, quelle: best.boni.quelle } : null, performance: best?.perf ? { note: best.perf.gesamt, auftraege: best.perf.anzahl } : null } });
       return { id: e!.id, bkp, art, stufe: f.l, regeln: f.f, begruendung, bieter_name: best?.name ?? null, betrag: best?.total ?? null, benutzer: b.name, rolle: b.rolle, erstellt_am: e!.erstellt_am, text: ART_TEXT[art], bestaetigt, quelle };
     });
     // Einkauf und Einkaufsleitung erfahren per E-Mail vom Entscheid (Bestellung auslösen bzw. neu verhandeln)
@@ -214,7 +220,7 @@ export async function apiRouten(app: FastifyInstance) {
   app.get("/mandant/export", async (req, reply) => {
     const b = erfordere(req, "benutzer.verwalten");
     const m = [b.mandant_id];
-    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails] = await Promise.all([
+    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen] = await Promise.all([
       db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht, stammdaten, schnittstellen FROM mandant WHERE id = $1", m),
       db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, mail_benachrichtigung, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
       db.query("SELECT * FROM regelwerk WHERE mandant_id = $1", m),
@@ -228,12 +234,14 @@ export async function apiRouten(app: FastifyInstance) {
       db.query("SELECT * FROM audit_log WHERE mandant_id = $1 ORDER BY id", m),
       db.query("SELECT * FROM support_ticket WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM ausschreibung WHERE mandant_id = $1 ORDER BY erstellt_am", m),
-      db.query("SELECT * FROM mail_ausgang WHERE mandant_id = $1 ORDER BY erstellt_am", m)
+      db.query("SELECT * FROM mail_ausgang WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM bonitaet WHERE mandant_id = $1 ORDER BY erstellt_am", m),
+      db.query("SELECT * FROM auftragsbewertung WHERE mandant_id = $1 ORDER BY abgeschlossen", m)
     ]);
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
     const datum = new Date().toISOString().slice(0, 10);
     return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
-      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails });
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen });
   });
 
   /* ---------- Benutzerverwaltung ---------- */
