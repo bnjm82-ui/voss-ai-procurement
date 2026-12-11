@@ -4,6 +4,7 @@ import "./styles/produkt.css";
 import "./styles/design.css";
 import "./styles/kundenalltag.css";
 import "./styles/handy.css";
+import "./styles/baustelle.css";
 import "./styles/pruefung.css";
 import { starte } from "./start";
 import { istDesktop } from "./desktop";

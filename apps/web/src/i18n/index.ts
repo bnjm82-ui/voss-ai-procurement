@@ -4,6 +4,7 @@
  * Fehlt eine Übersetzung, erscheint der deutsche Text (nie ein leerer Platz).
  * Schweizer Fachbegriffe: BKP heisst auf Französisch CFC, auf Italienisch CCC; SIA-Normen bleiben gleich.
  */
+import { BAUSTELLE } from "./baustelle";
 import en from "./en";
 import fr from "./fr";
 import it from "./it";
@@ -20,6 +21,8 @@ export const WOERTERBUCH: Record<Exclude<Sprache, "de">, Record<string, string>>
 
 const SCHLUESSEL = "voss.sprache";
 const gueltig = (s: unknown): s is Sprache => typeof s === "string" && ["de", "fr", "it", "en"].includes(s);
+// Ergänzende Wörterbücher einzelner Module (Baustelle)
+for (const sp of ["fr", "it", "en"] as const) Object.assign(WOERTERBUCH[sp], BAUSTELLE[sp]);
 
 /** Sprache aus Adresse (?lang=fr), gespeicherter Wahl oder Browser/Gerät; sonst Deutsch. */
 export function erkenneSprache(): Sprache {

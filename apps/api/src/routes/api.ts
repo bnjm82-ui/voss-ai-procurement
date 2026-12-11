@@ -238,10 +238,13 @@ export async function apiRouten(app: FastifyInstance) {
       db.query("SELECT * FROM bonitaet WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM auftragsbewertung WHERE mandant_id = $1 ORDER BY abgeschlossen", m)
     ]);
+    // Baustelle: Werkverträge, Bautagebuch, Mängel, Termine, Fotos (Base64)
+    const [werkvertraege, bautagebuch, maengel, bautermine, baufotos] = await Promise.all(["werkvertrag", "bautagebuch", "mangel", "bautermin"].map(t => db.query(`SELECT * FROM ${t} WHERE mandant_id = $1`, m))
+      .concat(db.query("SELECT id, projekt_id, titel, bkp, mime, groesse, erstellt_am, encode(daten, 'base64') AS daten_base64 FROM baufoto WHERE mandant_id = $1 ORDER BY erstellt_am", m)));
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
     const datum = new Date().toISOString().slice(0, 10);
     return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
-      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen });
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen, baustelle: { werkvertraege, bautagebuch, maengel, bautermine, baufotos } });
   });
 
   /* ---------- Benutzerverwaltung ---------- */

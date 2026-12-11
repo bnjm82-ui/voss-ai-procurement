@@ -308,6 +308,23 @@ test("Freigaben per Handy: Passkey einrichten, danach Freigabe nur mit Bestätig
   expect(errs).toEqual([]);
 });
 
+test("Baustelle mit Server: Tagebucheintrag mit Foto wird gespeichert und angezeigt", async ({ page }) => {
+  const errs = fehler(page);
+  await login(page, "einkauf@demo.voss.ai", "/#/baustelle?tab=tagebuch");
+  await expect(page.locator(".bs-eintrag").first()).toBeVisible();
+  const vorher = await page.locator(".bs-eintrag").count();
+  await page.click("[data-neu-eintrag]");
+  await page.fill("textarea[name=arbeiten]", "Fenster 4. OG versetzt");
+  await page.setInputFiles("#bs-datei", { name: "fenster.jpg", mimeType: "image/jpeg", buffer: Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAoADwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDQooorjOsKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD//2Q==", "base64") });
+  await expect(page.locator(".bs-fv img")).toHaveCount(1);
+  await page.click(".bs-modal button.pri");
+  await expect(page.locator(".bs-eintrag")).toHaveCount(vorher + 1);
+  const bild = page.locator(".bs-eintrag", { hasText: "Fenster 4. OG versetzt" }).locator(".bs-foto img");
+  await expect(bild).toHaveAttribute("src", /\/api\/projekte\/.+\/baustelle\/fotos\//);
+  expect(await bild.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  expect(errs).toEqual([]);
+});
+
 test("Bieterprüfung im Serverbetrieb: Bonität abfragen und Auftrag bewerten", async ({ page }) => {
   const errs = fehler(page);
   await login(page, "einkauf@demo.voss.ai", "/#/bieter");

@@ -20,6 +20,7 @@ import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstelle
 import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 import { erstellePush, type PushDienst } from "./push.js";
 import { handyRouten } from "./routes/handy.js";
+import { baustelleRouten } from "./routes/baustelle.js";
 import { bieterpruefungRouten } from "./routes/bieterpruefung.js";
 import { demoAnbieter, type BonitaetsAnbieter } from "./schnittstellen/bonitaet.js";
 
@@ -87,7 +88,7 @@ export async function baueApp(k: Konfig) {
         scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         // Die Cockpit-Ansichten setzen Stile direkt im HTML
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", "data:", "blob:"],
+        imgSrc: ["'self'", "data:", "blob:"], // Baustellenfotos: Vorschau vor dem Hochladen (blob:)
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
@@ -123,6 +124,7 @@ export async function baueApp(k: Konfig) {
   await app.register(schnittstellenRouten, { prefix: "/api" });
   await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
+  await app.register(baustelleRouten, { prefix: "/api" });
   await app.register(bieterpruefungRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }

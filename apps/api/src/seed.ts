@@ -1,10 +1,11 @@
 /** Legt einen Mandanten an, optional mit dem fiktiven Referenzszenario aus Cockpit 2.0 als Demo. */
-import { REFERENZSZENARIO as S, demoAuftragsbewertungen, demoBonitaet, regelwerk } from "@voss/core";
+import { REFERENZSZENARIO as S, demoAuftragsbewertungen, demoBaustelle, demoBonitaet, regelwerk } from "@voss/core";
 import { protokolliere } from "./audit.js";
 import { hashPasswort } from "./auth/passwort.js";
 import type { Rolle } from "./auth/rollen.js";
 import { ersetzeBieter, ersetzeLv } from "./daten.js";
 import type { Db } from "./db/index.js";
+import { schreibeBaustelle } from "./routes/baustelle.js";
 
 export interface NeuerBenutzer { email: string; name: string; rolle: Rolle; passwort: string; }
 
@@ -43,6 +44,8 @@ export async function seedDemo(db: Db, passwort: string): Promise<{ mandantId: s
         [mandantId, pr!.id, k.k, k.n, k.q, k.a, k.b, k.o, k.kr, k.nw, k.lz, k.mk, k.src, k.sp]);
     await ersetzeLv(t, mandantId, pr!.id, S.LV);
     await ersetzeBieter(t, mandantId, S.BIETER);
+    // Bauphase (Bautagebuch, Mängel, Werkverträge) mit festem Stichtag im Referenzszenario
+    await schreibeBaustelle(t, mandantId, pr!.id, demoBaustelle());
     // Fiktive Bonitätsauskünfte und Bewertungen früherer Aufträge (Bieterprüfung)
     const boni = S.BIETER.map(b => ({ ...demoBonitaet(b), name: b.name }));
     await t.query(`INSERT INTO bonitaet (mandant_id, bieter_name, quelle, stand, score, ampel, daten)

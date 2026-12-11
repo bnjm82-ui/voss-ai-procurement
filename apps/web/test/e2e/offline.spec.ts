@@ -10,7 +10,7 @@ function fehler(page: Page) {
   return errs;
 }
 
-const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "kpi", "data"];
+const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "kpi", "baustelle", "data"];
 
 for (const v of ANSICHTEN) {
   test(`Ansicht ${v} lädt ohne Fehler`, async ({ page }) => {
@@ -240,6 +240,29 @@ test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bes
   await page.goto("/#/freigaben");
   await page.locator("#hb-pushdemo").click();
   await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
+  expect(errs).toEqual([]);
+});
+
+test("Baustelle: Tagebuch mit Foto, Mangel erfassen, Fristen", async ({ page }) => {
+  const errs = fehler(page);
+  await page.goto("/#/baustelle?tab=tagebuch");
+  await expect(page.locator(".bs-eintrag").first()).toBeVisible();
+  const vorher = await page.locator(".bs-eintrag").count();
+  await page.click("[data-neu-eintrag]");
+  await page.fill("textarea[name=arbeiten]", "Fenster 3. OG versetzt");
+  // Kleines PNG als „Handy-Foto“
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAALklEQVR4nO3NMQEAMAgAoLnUhjCEUa3g5wMFiKx+F/7JKhaLxWKxWCwWi8XilQH5AgHgv5JivwAAAABJRU5ErkJggg==", "base64");
+  await page.setInputFiles("#bs-datei", { name: "fenster.png", mimeType: "image/png", buffer: png });
+  await expect(page.locator(".bs-fv img")).toHaveCount(1);
+  await page.click(".bs-modal button.pri");
+  await expect(page.locator(".bs-eintrag")).toHaveCount(vorher + 1);
+  await page.click("[data-bs-reiter=maengel]");
+  await page.click("[data-neu-mangel]");
+  await page.fill("input[name=titel]", "Silikonfuge fehlt");
+  await page.click(".bs-modal button.pri");
+  await expect(page.locator(".bs-mangel", { hasText: "Silikonfuge fehlt" })).toBeVisible();
+  await page.click("[data-bs-reiter=fristen]");
+  await expect(page.locator(".bs-fristen li").first()).toContainText("Mängelbehebung");
   expect(errs).toEqual([]);
 });
 

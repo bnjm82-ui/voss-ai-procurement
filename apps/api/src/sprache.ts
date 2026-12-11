@@ -239,3 +239,6 @@ export function t(s: Sprache, de: string, p?: Record<string, unknown>): string {
 }
 /** Dezimaltrennzeichen je Sprache */
 export const dez = (s: Sprache, v: string) => (s === "en" ? v : v.replace(".", ","));
+
+/** Wörterbuch für Ergänzungen aus anderen Modulen (z. B. Baustelle) */
+export const SERVER_TEXTE = T;
