@@ -7,6 +7,7 @@
 import en from "./en";
 import fr from "./fr";
 import it from "./it";
+import { FINANZIERUNG } from "./finanzierung";
 
 export type Sprache = "de" | "fr" | "it" | "en";
 export const SPRACHEN: { code: Sprache; kurz: string; name: string }[] = [
@@ -15,7 +16,7 @@ export const SPRACHEN: { code: Sprache; kurz: string; name: string }[] = [
   { code: "it", kurz: "IT", name: "Italiano" },
   { code: "en", kurz: "EN", name: "English" }
 ];
-export const WOERTERBUCH: Record<Exclude<Sprache, "de">, Record<string, string>> = { fr, it, en };
+export const WOERTERBUCH: Record<Exclude<Sprache, "de">, Record<string, string>> = { fr: { ...fr, ...FINANZIERUNG.fr }, it: { ...it, ...FINANZIERUNG.it }, en: { ...en, ...FINANZIERUNG.en } };
 
 const SCHLUESSEL = "voss.sprache";
 const gueltig = (s: unknown): s is Sprache => typeof s === "string" && ["de", "fr", "it", "en"].includes(s);

@@ -242,3 +242,25 @@ test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bes
   await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
   expect(errs).toEqual([]);
 });
+
+test("Finanzen: Prognose, Tranche beantragen, Bericht ausstellen, Datenraum", async ({ page }) => {
+  const errs = fehler(page);
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto("/#/finanzen");
+  await expect(page.locator("#title")).toHaveText("Finanzen");
+  await expect(page.locator(".fz-kacheln .xk")).toHaveCount(5);
+  await expect(page.locator(".fz-tab tbody tr").first()).toBeVisible();
+  await page.click("[data-fztab=kredit]");
+  await page.check('[data-nw="1:vergaben"]');
+  await expect(page.locator("[data-beantragen='1']")).toBeVisible();
+  await page.click("[data-beantragen='1']");
+  await page.click(".modal .btn.pri");
+  await expect(page.locator(".fz-tr").first()).toHaveClass(/beantragt/);
+  await page.click("[data-fztab=bericht]");
+  await page.click("#fz-bericht .btn.pri");
+  await expect(page.locator("#druck h1")).toContainText("Investorenbericht");
+  await page.evaluate(() => document.querySelector("#druck")?.remove());
+  await page.click("[data-fztab=datenraum]");
+  await expect(page.locator("a[data-dok]").first()).toBeVisible();
+  expect(errs).toEqual([]);
+});
