@@ -220,7 +220,7 @@ export async function apiRouten(app: FastifyInstance) {
   app.get("/mandant/export", async (req, reply) => {
     const b = erfordere(req, "benutzer.verwalten");
     const m = [b.mandant_id];
-    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen] = await Promise.all([
+    const [mandant, benutzer, regelwerk, projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen, abschluss, dokumente] = await Promise.all([
       db.query("SELECT id, name, demo, erstellt_am, ki_budget_usd, zwei_faktor_pflicht, stammdaten, schnittstellen FROM mandant WHERE id = $1", m),
       db.query("SELECT id, email, name, rolle, aktiv, totp_aktiv, mail_benachrichtigung, erstellt_am FROM benutzer WHERE mandant_id = $1 ORDER BY email", m),
       db.query("SELECT * FROM regelwerk WHERE mandant_id = $1", m),
@@ -236,12 +236,14 @@ export async function apiRouten(app: FastifyInstance) {
       db.query("SELECT * FROM ausschreibung WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM mail_ausgang WHERE mandant_id = $1 ORDER BY erstellt_am", m),
       db.query("SELECT * FROM bonitaet WHERE mandant_id = $1 ORDER BY erstellt_am", m),
-      db.query("SELECT * FROM auftragsbewertung WHERE mandant_id = $1 ORDER BY abgeschlossen", m)
+      db.query("SELECT * FROM auftragsbewertung WHERE mandant_id = $1 ORDER BY abgeschlossen", m),
+      db.query("SELECT projekt_id, bereich, daten, version, geaendert_am FROM projekt_abschluss WHERE mandant_id = $1 ORDER BY projekt_id, bereich", m),
+      db.query("SELECT id, projekt_id, unterlage, dateiname, mime, groesse, sha256, inhalt, erstellt_am FROM uebergabe_dokument WHERE mandant_id = $1 ORDER BY erstellt_am", m)
     ]);
     await db.tx(t => protokolliere(t, { mandant_id: b.mandant_id, benutzer_id: b.id, aktion: "mandant.exportiert", objekt: b.mandant_name, details: {} }));
     const datum = new Date().toISOString().slice(0, 10);
     return reply.header("content-disposition", `attachment; filename="voss-export-${datum}.json"`)
-      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen });
+      .send({ format: "voss-export/1", erstellt_am: new Date().toISOString(), mandant: mandant[0], benutzer, regelwerk: regelwerk[0], projekte, pakete, lv, bieter, entscheide, angebote, ki_laeufe, audit, support, ausschreibungen, mails, bonitaet, auftragsbewertungen, abschluss, dokumente });
   });
 
   /* ---------- Benutzerverwaltung ---------- */

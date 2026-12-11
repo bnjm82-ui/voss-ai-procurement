@@ -1,0 +1,34 @@
+/* Nachhaltigkeit und Übergabe */
+.ab-meter{height:10px;border-radius:999px;background:var(--s3);overflow:hidden}
+.ab-meter i{display:block;height:100%;border-radius:999px}
+.ab-balken{display:grid;gap:6px}
+.ab-balken .z{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:10px;font-size:13px}
+.ab-balken .z b{height:14px;display:block}
+.ab-balken .z b i{display:block;height:100%;background:var(--acc);border-radius:0 4px 4px 0;min-width:2px}
+.ab-balken .z em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.ab-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 14px}
+.ab-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink2);font-weight:500}
+.ab-form input,.ab-menge,.ab-betrag,.ab-tab input[type=date]{background:var(--s2);border:1px solid var(--line2);border-radius:8px;padding:7px 9px;color:var(--ink);font:inherit}
+.ab-menge{width:80px;text-align:right;padding:4px 6px}
+.ab-betrag{width:88px;text-align:right;padding:4px 6px;font-variant-numeric:tabular-nums}
+.ab-tab input[type=date]{padding:4px 6px}
+.ab-labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+.ab-label{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--s1)}
+.ab-label.on{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.ab-label header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ab-label ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.ab-label li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
+.ab-label .seg button{padding:4px 8px;font-size:11.5px}
+.ab-schalter{display:flex;align-items:center;gap:8px;cursor:pointer}
+.ab-unterlagen{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px}
+.ab-unterlagen section{border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.ab-unterlagen h4{margin:0 0 8px}
+.ab-unterlagen ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ab-unterlagen li{display:grid;grid-template-columns:18px 1fr auto auto;gap:8px;align-items:center;font-size:13px}
+.ab-unterlagen li.fehlt .ab-dot{color:var(--warn)}
+.ab-unterlagen li.vorhanden .ab-dot,.ab-unterlagen li.entfaellt .ab-dot{color:var(--ok)}
+.ab-unterlagen .sel{padding:4px 6px;font-size:12px}
+.ab-unterlagen .lnk{border:0;background:none;color:var(--bad);cursor:pointer}
+.ab-bereit .stamp{margin-bottom:8px}
+@media (max-width:700px){.ab-unterlagen{grid-template-columns:1fr}.ab-balken .z{grid-template-columns:110px 1fr 60px}}
+.ab-tab td,.ab-tab th{padding-left:6px;padding-right:6px}
