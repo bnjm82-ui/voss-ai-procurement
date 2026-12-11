@@ -8,7 +8,7 @@
  */
 import {
   antragHindernis, berichtKennzahlen, DATENRAUM_ORDNER, demoFinanzierung, kreditStand, NACHWEISE, planFortschritt, prognose, PROGNOSE_REGELN,
-  type Baukredit, type BerichtKennzahlen, type DatenraumOrdner, type FinanzAmpel, type KreditStand, type Nachtrag, type NachweisArt,
+  type Baukredit, type BerichtKennzahlen, type DatenraumOrdner, type FinanzAmpel, type KreditStand, type PrognoseNachtrag, type NachweisArt,
   type Paket, type Prognose, type PrognoseRegeln, type TrancheStand, type TrancheStatus
 } from "@voss/core";
 import { api } from "./api";
@@ -32,7 +32,7 @@ const ampel = (a: FinanzAmpel, text?: string) => `<span class="fz-ampel ${a}"><i
 
 export interface Bericht { id?: string; monat: string; kennzahlen: BerichtKennzahlen; kommentar: string; erstellt_am?: string; erstellt_von?: string | null }
 interface Rechte { pflegen: boolean; beantragen: boolean; bericht: boolean; hochladen: boolean; loeschen: boolean }
-export interface FinStand { heute_kw: number; kredit: Baukredit; regeln: PrognoseRegeln; nachtraege: Nachtrag[]; prognose: Prognose; kreditstand: KreditStand; berichte: Bericht[]; darf: Rechte }
+export interface FinStand { heute_kw: number; kredit: Baukredit; regeln: PrognoseRegeln; nachtraege: PrognoseNachtrag[]; prognose: Prognose; kreditstand: KreditStand; berichte: Bericht[]; darf: Rechte }
 export interface Dokument { id: string; ordner: DatenraumOrdner; name: string; typ: string; groesse: number; sha256: string; version: number; vertraulich: boolean; hochgeladen_am: string; hochgeladen_von: string | null; abrufe: number }
 interface Zugriff { zeit: string; aktion: "hochgeladen" | "heruntergeladen" | "geloescht"; dokument: string | null; version: number | null; benutzer: string | null }
 interface Datenraum { dokumente: Dokument[]; zugriffe: Zugriff[] }
@@ -60,7 +60,7 @@ function vergaben(): Record<string, number> {
   return out;
 }
 /** Nachträge aus dem Nachtragsmodul, sobald es geladen ist */
-const nachtraegeAusModul = (): Nachtrag[] => (Array.isArray(w.VNACHTRAEGE) ? (w.VNACHTRAEGE as Nachtrag[]) : []);
+const nachtraegeAusModul = (): PrognoseNachtrag[] => (Array.isArray(w.VNACHTRAEGE) ? (w.VNACHTRAEGE as PrognoseNachtrag[]) : []);
 
 function speichern(f: File): Promise<string> {
   return new Promise((ok, fehler) => {

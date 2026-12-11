@@ -11,7 +11,7 @@ import type { Paket, Vertragsart } from "./types.js";
 export type FinanzAmpel = "gruen" | "gelb" | "rot";
 
 /** Nachtrag (Mehr- oder Minderkosten) zu einem Werkvertrag; Quelle ist das Nachtragsmodul. */
-export interface Nachtrag {
+export interface PrognoseNachtrag {
   bkp: string;
   nr: string;
   titel: string;
@@ -22,7 +22,7 @@ export interface Nachtrag {
 }
 
 /** Rechnung eines Unternehmers; Quelle ist die Rechnungsprüfung. */
-export interface Rechnung {
+export interface PrognoseRechnung {
   bkp: string;
   betrag: number;
   status: "offen" | "geprueft" | "bezahlt";
@@ -88,7 +88,7 @@ export interface PrognoseEingabe {
   P: Paket[];
   /** BKP → Vergabesumme (freigegebene Vergaben) */
   vergeben: Record<string, number>;
-  nachtraege?: Nachtrag[];
+  nachtraege?: PrognoseNachtrag[];
   heuteKW: number;
   regeln?: Partial<PrognoseRegeln>;
 }
@@ -176,7 +176,7 @@ export const NACHWEISE: Record<NachweisArt, string> = {
   abnahme: "Abnahmeprotokoll (SIA 118)"
 };
 
-export interface Nachweis { art: NachweisArt; erfuellt: boolean; dokument?: string | null; datum?: string | null; }
+export interface KreditNachweis { art: NachweisArt; erfuellt: boolean; dokument?: string | null; datum?: string | null; }
 
 export interface Tranche {
   nr: number;
@@ -184,7 +184,7 @@ export interface Tranche {
   /** Baufortschritt in %, ab dem die Tranche abgerufen werden kann */
   fortschritt: number;
   betrag: number;
-  nachweise: Nachweis[];
+  nachweise: KreditNachweis[];
   beantragt_am?: string | null;
   ausbezahlt_am?: string | null;
   ausbezahlt?: number | null;

@@ -7,7 +7,7 @@
  */
 import {
   antragHindernis, berichtKennzahlen, DATENRAUM_IDS, DATENRAUM_ORDNER, kreditStand, NACHWEISE, prognose, PROGNOSE_REGELN, standardKredit,
-  type Baukredit, type BerichtKennzahlen, type Nachtrag, type NachweisArt, type PrognoseRegeln
+  type Baukredit, type BerichtKennzahlen, type PrognoseNachtrag, type NachweisArt, type PrognoseRegeln
 } from "@voss/core";
 import type { FastifyInstance } from "fastify";
 import { createHash } from "node:crypto";
@@ -56,7 +56,7 @@ const RegelnZ = z.object({
  * Nachträge für die Prognose. Das Nachtragsmodul hat noch keine Server-Tabelle; sobald es eine gibt,
  * werden sie hier gelesen. Bis dahin fliessen nur Vergaben und Reserven ein.
  */
-export async function ladeNachtraegeFuerPrognose(_db: Db, _mandantId: string, _projektId: string): Promise<Nachtrag[]> {
+export async function ladeNachtraegeFuerPrognose(_db: Db, _mandantId: string, _projektId: string): Promise<PrognoseNachtrag[]> {
   return [];
 }
 
