@@ -53,6 +53,14 @@ Alles in der Verwaltung unter „Schnittstellen“, Details in [docs/SCHNITTSTEL
 - **simap.ch**: öffentliche Ausschreibungen über die offizielle Lese-Schnittstelle von simap suchen, auf die Merkliste setzen und als Projekt anlegen. Kein Auslesen der Webseiten.
 - **Eigenes IFC-Modell** (Gebäudemodell → „Eigenes IFC“): IFC 2x3/4 im Browser öffnen, in 3D ansehen und die Bauteile den BKP-Paketen zuordnen (BKP-Klassifikation, Merkmal „BKP“ oder Vorschlag nach Bauteiltyp) mit Mengen aus dem Modell. Die Datei wird nicht hochgeladen. Ein fiktives Beispielmodell liegt bei (`npm run ifc-beispiel -w @voss/web` erzeugt es neu).
 
+## Planung: Planfreigaben und Kostenschätzung nach eBKP-H
+
+Ansicht **Planung** (`#/planung`), Details in [docs/PLANUNG.md](docs/PLANUNG.md).
+
+- **Planregister und Planfreigaben**: Jeder Plan hat Revisionen (Index A, B, C …). Zuerst prüft die Planung, danach entscheidet die Bauherrschaft, sobald eine Revision Kosten oder Termine verändert. Die Stufe der Bauherrschaft folgt dem Betrag der Kostenfolge (dieselben Wertgrenzen A/B/C wie bei Vergaben, Terminfolge über 10 Arbeitstage mindestens B). Vier-Augen-Prinzip: Wer erfasst hat, gibt nicht selbst frei; niemand unterschreibt für beide Seiten. Das Register zeigt den gültigen Planstand und wer ihn freigegeben hat; jede Revision und Unterschrift steht im Prüfprotokoll.
+- **Kostenfolge von Änderungen**: je BKP-Paket (optional mit eBKP-H-Elementgruppe), Grund der Änderung (Bauherrschaft, Planungsfehler mit Regress-Hinweis, Behörde, Unvorhergesehenes, Optimierung). Solange ein Paket nicht vergeben ist, wirkt die Änderung aufs Budget, danach als Nachtrag.
+- **Kostenschätzung nach eBKP-H (SN 506 511)** aus dem IFC-Modell: Mengen aus dem Modell (Volumen, Fläche, Stück; bei fehlendem Volumen Ersatzeinheit), eBKP-H-Klassifikation oder Merkmal im Modell hat Vorrang, sonst Zuordnung nach Bauteiltyp (Aussenwand = C02 + E02 + G03). Technik (D) über die Geschossfläche, Zuschläge B, V, W, Y und MWST, Bandbreite nach Phase (±25/15/10 %). Kennwerte und Zuschläge in der Tabelle anpassbar, Stände speichern und vergleichen, Export als CSV. Die mitgelieferten Kennwerte sind fiktive Richtwerte.
+
 ## Rollen und Freigaben
 
 | Rolle | Darf |

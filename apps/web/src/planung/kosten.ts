@@ -61,7 +61,7 @@ function tabelle(s: Schaetzung): string {
   const H = [...new Set(s.positionen.map(p => p.code[0] as EbkpHaupt))];
   const zeilen = H.map(h => {
     const P = s.positionen.filter(p => p.code[0] === h);
-    return `<tr class="pl-haupt"><td><b>${h}</b></td><td colspan="5"><b>${tr(EBKP_HAUPT[h])}</b></td><td class="r"><b>${chf(s.haupt[h] ?? 0)}</b></td></tr>` +
+    return `<tr class="pl-haupt"><td><b>${h}</b></td><td colspan="5"><b>${tr(EBKP_HAUPT[h])}</b></td><td class="r nw"><b>${chf(s.haupt[h] ?? 0)}</b></td></tr>` +
       P.map(p => `<tr><td class="muted">${esc(p.code)}</td><td>${tr(EBKP_GRUPPE[p.code] ?? p.code)}<div class="muted" style="font-size:12px">${tr(p.text)}${p.quelle === "klassifikation" ? ` · <span class="tag acc">${tr("Klassifikation im Modell")}</span>` : ""}${p.ohneMenge ? ` · <span class="tag warn" data-tip="${esc(tr("Im Modell fehlt die Menge in dieser Einheit; diese Bauteile sind nicht bewertet."))}">${tr("{n} ohne Menge", { n: p.ohneMenge })}</span>` : ""}</div></td>
         <td class="r nw">${zahl(p.menge, p.einheit === "Stk" ? 0 : 1)}</td><td class="nw">${p.einheit === "Stk" ? tr("Stk") : p.einheit}</td>
         <td class="r"><input class="pl-kw" type="number" min="0" step="5" data-kw="${esc(p.id)}" value="${p.kennwert}" aria-label="${esc(tr("Kennwert CHF je Einheit"))}"></td>

@@ -37,8 +37,8 @@ function knoepfe(r: PlanRevision, d: PlanDaten): string {
   if (!n) return "";
   const darf = n === "planung" ? Q.darfPlanung() : Q.darfBauherr(planStufe(r, d.schwellen));
   if (!darf) return `<span class="muted" style="font-size:12px">${tr("Sie dürfen diesen Schritt nicht freigeben")}</span>`;
-  return `<button class="btn sm pri" data-pfrei="${r.id}" data-rolle="${n}">${n === "planung" ? tr("Geprüft, freigeben") : tr("Freigeben")}</button>
-    <button class="btn sm" data-pzurueck="${r.id}" data-rolle="${n}">${tr("Zurückweisen")}</button>`;
+  return `<button class="btn sm pri" data-pfrei="${r.id}" data-plrolle="${n}">${n === "planung" ? tr("Geprüft, freigeben") : tr("Freigeben")}</button>
+    <button class="btn sm" data-pzurueck="${r.id}" data-plrolle="${n}">${tr("Zurückweisen")}</button>`;
 }
 
 function kostenHtml(a: Aenderung | null): string {
@@ -200,7 +200,7 @@ export function bindePlaene(host: HTMLElement, d: PlanDaten, neu: () => void) {
     const nr = t.closest<HTMLElement>("[data-neurev]"); if (nr) { revisionFormular(d.plaene.find(p => p.id === nr.dataset.neurev)!, neu); return; }
     const fr = t.closest<HTMLElement>("[data-pfrei],[data-pzurueck]");
     if (fr) {
-      const id = fr.dataset.pfrei ?? fr.dataset.pzurueck!, rolle = fr.dataset.rolle as "planung" | "bauherr", ok = !!fr.dataset.pfrei;
+      const id = fr.dataset.pfrei ?? fr.dataset.pzurueck!, rolle = fr.dataset.plrolle as "planung" | "bauherr", ok = !!fr.dataset.pfrei;
       const k = await frage(ok ? tr("Revision freigeben") : tr("Revision zurückweisen"), ok ? tr("Optionaler Kommentar zur Freigabe (steht im Prüfprotokoll).") : tr("Bitte begründen, damit die Planung die Revision überarbeiten kann."), !ok);
       if (k === null) return;
       try { await quelle().freigabe(id, rolle, ok ? "freigegeben" : "zurueckgewiesen", k); meldung(ok ? tr("Freigabe gespeichert") : tr("Revision zurückgewiesen")); neu(); }
