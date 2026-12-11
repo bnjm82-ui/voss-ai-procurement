@@ -242,3 +242,28 @@ test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bes
   await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
   expect(errs).toEqual([]);
 });
+
+test("Bieterprüfung: Bonität und Performance in Bieterliste, Bieterblatt und Preisspiegel", async ({ page }) => {
+  const errs = fehler(page);
+  await page.goto("/#/bieter");
+  await expect(page.locator("#view thead")).toContainText("Bonität");
+  await expect(page.locator("#view thead")).toContainText("Performance");
+  await page.locator("tr[data-bieter]").first().click();
+  const blatt = page.locator(".pk-blatt");
+  await expect(blatt).toContainText("Bonität");
+  await expect(blatt).toContainText("Termintreue");
+  await expect(blatt.locator(".pk-score")).toContainText("/ 100");
+  const vorher = await blatt.locator(".pk-gesamt small").textContent();
+  await blatt.locator(".pk-neu summary").click();
+  await blatt.locator("input[name=auftragswert_chf]").fill("150000");
+  await blatt.locator("select[name=termintreue]").selectOption("1");
+  await blatt.getByRole("button", { name: "Bewertung speichern" }).click();
+  await expect(page.locator(".pk-blatt .pk-gesamt small")).not.toHaveText(vorher!);
+  await page.locator(".pk-blatt [data-x]").click();
+  await page.goto("/#/flow?k=281&s=1&ran=1");
+  await expect(page.locator("#bids")).toContainText("Performance (Qualitätsnote)");
+  await page.goto("/#/flow?k=281&s=2&ran=1");
+  await expect(page.locator(".reco .tag.ampel")).toBeVisible();
+  await expect(page.locator(".quellen")).toContainText("Bieterprüfung");
+  expect(errs).toEqual([]);
+});

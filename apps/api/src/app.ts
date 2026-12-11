@@ -20,6 +20,8 @@ import { Benachrichtigung, ohneVersand, type MailVersand } from "./schnittstelle
 import { simapDemo, type SimapQuelle } from "./schnittstellen/simap.js";
 import { erstellePush, type PushDienst } from "./push.js";
 import { handyRouten } from "./routes/handy.js";
+import { bieterpruefungRouten } from "./routes/bieterpruefung.js";
+import { demoAnbieter, type BonitaetsAnbieter } from "./schnittstellen/bonitaet.js";
 
 export interface Konfig {
   db: Db;
@@ -40,13 +42,15 @@ export interface Konfig {
   simap?: SimapQuelle;
   /** Öffentliche Adresse der App (z. B. https://app.voss.ai): Grundlage für Passkeys; ohne Angabe aus der Anfrage abgeleitet */
   appUrl?: string;
+  /** Bonitätsauskünfte (Standard: Demo-Daten) */
+  bonitaet?: BonitaetsAnbieter;
   /** Push-Mitteilungen (Standard: Web Push mit VAPID) */
   push?: PushDienst;
 }
 
 declare module "fastify" {
   interface FastifyRequest { benutzer: Benutzer | null; }
-  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; push: PushDienst; mail: Benachrichtigung; simap: SimapQuelle; }
+  interface FastifyInstance { db: Db; konfig: Konfig; ki: KiDienst; push: PushDienst; mail: Benachrichtigung; simap: SimapQuelle; bonitaet: BonitaetsAnbieter; }
 }
 
 export class Fehler extends Error {
@@ -71,6 +75,7 @@ export async function baueApp(k: Konfig) {
   app.decorate("ki", k.ki ?? erstelleKi());
   app.decorate("mail", new Benachrichtigung(k.db, k.mail ?? ohneVersand(), k.appUrl ?? ""));
   app.decorate("simap", k.simap ?? simapDemo());
+  app.decorate("bonitaet", k.bonitaet ?? demoAnbieter());
   app.decorate("push", k.push ?? erstellePush(k.db));
   app.decorateRequest("benutzer", null);
 
@@ -118,6 +123,7 @@ export async function baueApp(k: Konfig) {
   await app.register(schnittstellenRouten, { prefix: "/api" });
   await app.register(kundenalltagRouten, { prefix: "/api" });
   await app.register(handyRouten, { prefix: "/api" });
+  await app.register(bieterpruefungRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }

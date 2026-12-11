@@ -46,6 +46,8 @@ export interface Bieter {
   reakt: number;
   auftr: number;
   neu: boolean;
+  /** Unternehmens-Identifikationsnummer (CHE-123.456.789), falls bekannt */
+  uid?: string | null;
 }
 
 /** LV-Position: [Text, Menge, Einheit, Kostengewicht] */

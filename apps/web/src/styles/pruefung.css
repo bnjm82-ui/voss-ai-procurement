@@ -1,0 +1,37 @@
+/* Bieterprüfung: Bonitätsampel, Performance-Note, Bieterblatt */
+.tag.ampel i{width:8px;height:8px;border-radius:50%;background:var(--ink3);display:inline-block}
+.tag.ampel.gruen{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.tag.ampel.gruen i{background:var(--ok)}
+.tag.ampel.gelb{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,transparent);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.tag.ampel.gelb i{background:var(--warn)}
+.tag.ampel.rot{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.tag.ampel.rot i{background:var(--bad)}
+.perf{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.perf b{font-size:13.5px}.perf small{color:var(--ink3);font-size:11px}.perf em{font-style:normal;font-size:11px;color:var(--ink3)}
+.perf.gut b{color:var(--ok)}.perf.mittel b{color:var(--ink)}.perf.schwach b{color:var(--bad)}
+tr[data-bieter]{cursor:pointer}
+tr[data-bieter]:hover td{background:var(--s2)}
+.modal.pk{align-items:start;overflow:auto}
+.pk-blatt{width:min(920px,100%);margin:4vh auto;display:flex;flex-direction:column;gap:12px}
+.pk-kopf{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.pk-blatt h4{margin:6px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3)}
+.pk-grid{gap:18px;align-items:start}
+.pk-grid section{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.pk-boni{display:flex;align-items:center;gap:12px}
+.pk-score b{font-size:22px}.pk-score{color:var(--ink3)}
+.pk-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:13px}
+.pk-dl dt{color:var(--ink3)}.pk-dl dd{margin:0}
+.pk-hinweise{margin:0;padding-left:18px;font-size:13px;color:var(--ink2)}
+.pk-gesamt{display:flex;align-items:baseline;gap:6px}
+.pk-gesamt b{font-size:28px}.pk-gesamt span{color:var(--ink3)}.pk-gesamt small{color:var(--ink3);margin-left:6px}
+.pk-zeile{display:grid;grid-template-columns:150px 1fr 34px 110px;gap:8px;align-items:center;width:100%;font-size:13px}
+.pk-zeile .btrack{height:8px}
+.pk-zeile b{text-align:right}
+.pk-neu summary{list-style:none;display:inline-flex;cursor:pointer}
+.pk-neu summary::-webkit-details-marker{display:none}
+.pk-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.pk-form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink2)}
+.pk-form input,.pk-form select{background:var(--s2);border:1px solid var(--line2);border-radius:10px;padding:8px 10px;color:var(--ink);font:inherit}
+.pk-breit{grid-column:1/-1}
+.boni-warn{margin:0 0 14px}
+@media (max-width:700px){.pk-form{grid-template-columns:1fr}.pk-zeile{grid-template-columns:110px 1fr 30px}.pk-zeile small{display:none}}
