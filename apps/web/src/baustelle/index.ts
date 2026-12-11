@@ -460,7 +460,7 @@ function ansicht() {
       el.addEventListener("click", klick);
       el.addEventListener("change", wechsel);
       neuLaden(el).catch(e => { el.innerHTML = `<div class="card"><h3>${tr("Baustelle konnte nicht geladen werden")}</h3><p class="sub">${esc(trText((e as Error).message))}</p></div>`; });
-      return () => { el.removeEventListener("click", klick); el.removeEventListener("change", wechsel); };
+      return () => { el.removeEventListener("click", klick); el.removeEventListener("change", wechsel); document.querySelectorAll(".bs-modal, .bs-bild").forEach(m => m.remove()); };
     }
   };
 }
