@@ -13,7 +13,7 @@
 - Gültig ist die neueste freigegebene Revision, ältere gelten als ersetzt.
 - Prüfprotokoll: `plan.angelegt`, `plan.revision`, `plan.freigegeben`, `plan.zurueckgewiesen`, `kostenschaetzung.gespeichert`.
 
-API: `GET /api/projekte/:pid/planung`, `POST /api/projekte/:pid/plaene`, `POST /api/plaene/:id/revisionen`, `POST /api/planrevisionen/:id/freigabe`, `POST /api/projekte/:pid/kostenschaetzungen`, `GET /api/kostenschaetzungen/:id`. Tabellen in Migration `010_planung.sql`.
+API: `GET /api/projekte/:pid/planung`, `POST /api/projekte/:pid/plaene`, `POST /api/plaene/:id/revisionen`, `POST /api/planrevisionen/:id/freigabe`, `POST /api/projekte/:pid/kostenschaetzungen`, `GET /api/kostenschaetzungen/:id`. Tabellen in Migration `016_planung.sql`.
 
 ## Kostenschätzung nach eBKP-H
 
