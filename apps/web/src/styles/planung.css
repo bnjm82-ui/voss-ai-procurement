@@ -1,0 +1,39 @@
+/* Planung: Planfreigaben, Änderungen mit Kostenfolge, Kostenschätzung nach eBKP-H */
+.pl-kopf{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:12px;flex-wrap:wrap}
+.pl-host{display:flex;flex-direction:column;gap:18px}
+.pl-person{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px}
+.pl-mehr{color:var(--bad)}.pl-minder{color:var(--ok)}
+.tag.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.pl-offen{display:grid;grid-template-columns:1fr auto auto;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.pl-offen:first-of-type{border-top:0}
+.pl-knoepfe{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.pl-reg tr[data-plan]{cursor:pointer}
+.pl-reg tr[data-plan]:hover td,.pl-reg tr[data-plan].on td{background:var(--s2)}
+.pl-index{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:6px;background:var(--acc-soft,var(--s3));color:var(--acc);font-weight:700;font-size:12px}
+.pl-auf>td{background:var(--s1,transparent);padding:0!important}
+.pl-detail{display:flex;flex-direction:column;gap:12px;padding:14px 12px 16px;align-items:flex-start}
+.pl-rev{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--s0,var(--bg))}
+.pl-rev-kopf{display:flex;gap:10px;align-items:flex-start}.pl-rev-kopf>div{flex:1}
+.pl-grund{margin:0;font-size:12.5px;color:var(--ink2)}
+.pl-kosten{font-size:12.5px}
+.pl-sigs{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.pl-sig{padding-left:10px;border-left:3px solid var(--ok)}.pl-sig.zurueckgewiesen{border-left-color:var(--bad)}
+.pl-aktion{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px dashed var(--line);padding-top:8px}
+.pl-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(60px,1fr) auto;gap:10px;align-items:center;font-size:12.5px;margin:7px 0}
+.pl-bar .btrack{height:8px}
+.pl-modal{align-items:start;overflow:auto}
+.pl-modal form{width:min(720px,100%);margin:5vh auto;display:flex;flex-direction:column;gap:12px}
+.pl-modal .grid{gap:12px}
+.pl-feld{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--ink2)}
+.pl-feld input,.pl-feld textarea,.pl-kz input,.pl-kw{font:inherit;color:var(--ink);background:var(--s2);border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.pl-check{display:flex;gap:8px;align-items:center;font-size:13px}
+.pl-aenderung{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.pl-kzs{display:flex;flex-direction:column;gap:6px;width:100%}
+.pl-kz{display:grid;grid-template-columns:minmax(0,2fr) 80px minmax(0,1.5fr) 130px auto;gap:6px;align-items:center}
+.pl-modell-knoepfe{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pl-einst{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.pl-ebkp .pl-haupt td{background:var(--s2);border-top:1px solid var(--line2,var(--line))}
+.pl-ebkp .pl-summe td,.pl-summe td{font-weight:700;border-top:2px solid var(--line2,var(--line))}
+.pl-kw{width:96px;text-align:right;padding:4px 8px}
+.pl-hinweise{margin:12px 0 0;padding-left:18px;font-size:12.5px;color:var(--ink3);display:flex;flex-direction:column;gap:4px}
+@media (max-width:760px){.pl-offen{grid-template-columns:1fr}.pl-knoepfe{justify-content:flex-start}.pl-kz{grid-template-columns:1fr 1fr}}

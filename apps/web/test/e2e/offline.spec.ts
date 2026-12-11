@@ -10,7 +10,7 @@ function fehler(page: Page) {
   return errs;
 }
 
-const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "kpi", "data"];
+const ANSICHTEN = ["home", "flow", "freigaben", "port", "bieter", "bim", "planung", "kpi", "data"];
 
 for (const v of ANSICHTEN) {
   test(`Ansicht ${v} lädt ohne Fehler`, async ({ page }) => {
@@ -240,6 +240,39 @@ test("Freigaben per Handy (Demo): Stufen je Rolle, Freigeben mit simulierter Bes
   await page.goto("/#/freigaben");
   await page.locator("#hb-pushdemo").click();
   await expect(page.locator(".hb-push")).toContainText("Freigabe wartet", { timeout: 6000 });
+  expect(errs).toEqual([]);
+});
+
+test("Planung: Revision freigeben (Vier-Augen-Prinzip) und Kostenschätzung nach eBKP-H aus dem Beispielmodell", async ({ page }) => {
+  const errs = fehler(page);
+  await page.goto("/#/planung");
+  await expect(page.locator("#plhost")).toContainText("Planregister");
+  await expect(page.locator(".pl-reg")).toContainText("ARC-201");
+  // ARC-201 Index C wartet auf die Bauherrschaft (Stufe A, CHF 15'100): als Einkauf freigeben
+  await page.locator("#plperson").selectOption("ek");
+  const zeile = page.locator(".pl-offen", { hasText: "ARC-201" });
+  await zeile.getByRole("button", { name: "Freigeben" }).click();
+  await page.locator(".modal textarea").fill("passt");
+  await page.locator(".modal .btn.pri").click();
+  await expect(page.locator(".toast")).toContainText("Freigabe gespeichert");
+  await expect(page.locator(".pl-reg tr", { hasText: "ARC-201" })).toContainText("Eva Kaufmann");
+  // HLKS-301 Index B: Kostenfolge über CHF 100'000 → Stufe B; erst Planung
+  await page.locator("#plperson").selectOption("nb");
+  await page.locator(".pl-offen", { hasText: "HLKS-301" }).getByRole("button", { name: "Geprüft, freigeben" }).click();
+  await page.locator(".modal .btn.pri").click();
+  await page.locator("#plperson").selectOption("nb");
+  await expect(page.locator(".pl-offen", { hasText: "HLKS-301" })).toContainText("Stufe B");
+  await expect(page.locator(".pl-offen", { hasText: "HLKS-301" })).toContainText("Sie dürfen diesen Schritt nicht freigeben");
+
+  await page.locator("#pltabs [data-pt=kosten]").click();
+  await page.locator("#plbeispiel").click();
+  await expect(page.locator(".pl-ebkp")).toContainText("Wandkonstruktion", { timeout: 20_000 });
+  await expect(page.locator(".pl-ebkp")).toContainText("Element in Aussenwand");
+  await expect(page.locator(".pl-ebkp")).toContainText("Total inkl. MWST");
+  const total = await page.locator(".pl-ebkp .pl-summe").last().innerText();
+  await page.locator("[data-kw='E03-fenster']").fill("5000");
+  await page.locator("[data-kw='E03-fenster']").dispatchEvent("change");
+  await expect(page.locator(".pl-ebkp .pl-summe").last()).not.toHaveText(total);
   expect(errs).toEqual([]);
 });
 

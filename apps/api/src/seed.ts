@@ -6,6 +6,7 @@ import { hashPasswort } from "./auth/passwort.js";
 import type { Rolle } from "./auth/rollen.js";
 import { ersetzeBieter, ersetzeLv } from "./daten.js";
 import type { Db } from "./db/index.js";
+import { seedPlanung } from "./routes/planung.js";
 
 export interface NeuerBenutzer { email: string; name: string; rolle: Rolle; passwort: string; }
 
@@ -66,5 +67,6 @@ export async function seedDemo(db: Db, passwort: string): Promise<{ mandantId: s
     await protokolliere(t, { mandant_id: mandantId, benutzer_id: null, aktion: "demo.geladen", objekt: p.name, details: { pakete: S.P.length, bieter: S.BIETER.length } });
     return pr!.id;
   });
+  await seedPlanung(db, mandantId, projektId);
   return { mandantId, projektId, benutzer };
 }

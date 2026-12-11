@@ -10,6 +10,7 @@
  */
 import type { IfcAPI } from "web-ifc";
 import * as W from "web-ifc";
+import { normEbkp } from "@voss/core";
 import { tr } from "../i18n";
 
 export type Herkunft = "klassifikation" | "merkmal" | "eigene" | "regel" | "keine";
@@ -25,6 +26,10 @@ export interface Bauteil {
   flaeche: number;    // m²
   volumen: number;    // m³
   laenge: number;     // m
+  /** eBKP-H-Elementgruppe aus Klassifikation oder Merkmal (z. B. „C02“), sonst null */
+  ebkp: string | null;
+  /** Aussenbauteil laut Merkmal IsExternal; undefined, wenn das Modell nichts sagt */
+  extern?: boolean;
 }
 export interface BkpGruppe { bkp: string; anzahl: number; flaeche: number; volumen: number; laenge: number; herkunft: Herkunft[]; ids: number[]; }
 
@@ -76,18 +81,28 @@ export function analysiere(api: IfcAPI, modell: number, eigene: Record<string, s
 
   // 1. Klassifikationen
   const klass = new Map<number, string>();
+  const ebkpKlass = new Map<number, string>();
   for (const r of ids(W.IFCRELASSOCIATESCLASSIFICATION)) {
     const rel = zeile(r), refId = rel.RelatingClassification?.value;
     if (!refId) continue;
     const ref = zeile(refId);
     let quelle = "";
     try { const q = ref.ReferencedSource?.value; if (q) quelle = wert(zeile(q).Name); } catch { /* ohne Quelle */ }
-    if (quelle && !/bkp|506\s*500|baukostenplan/i.test(quelle)) continue; // z. B. eBKP oder Uniclass: nicht verwenden
-    const code = normBkp(wert(ref.Identification ?? ref.ItemReference));
+    const roh = wert(ref.Identification ?? ref.ItemReference);
+    // eBKP-H (SN 506 511): für die Kostenschätzung nach Elementen
+    if (/ebkp|506\s*511|elementbasiert/i.test(quelle) || (!quelle && !normBkp(roh) && normEbkp(roh))) {
+      const e = normEbkp(roh);
+      if (e) for (const o of bezugIds(rel.RelatedObjects)) ebkpKlass.set(o, e);
+      continue;
+    }
+    if (quelle && !/bkp|506\s*500|baukostenplan/i.test(quelle)) continue; // z. B. Uniclass: nicht verwenden
+    const code = normBkp(roh);
     if (code) for (const o of bezugIds(rel.RelatedObjects)) klass.set(o, code);
   }
   // 2. Merkmale und Mengen
   const merkmal = new Map<number, string>();
+  const ebkpMerkmal = new Map<number, string>();
+  const extern = new Map<number, boolean>();
   const mengen = new Map<number, { flaeche: number; volumen: number; laenge: number }>();
   for (const r of ids(W.IFCRELDEFINESBYPROPERTIES)) {
     const rel = zeile(r), defId = rel.RelatingPropertyDefinition?.value;
@@ -95,8 +110,10 @@ export function analysiere(api: IfcAPI, modell: number, eigene: Record<string, s
     const def = zeile(defId), objekte = bezugIds(rel.RelatedObjects);
     if (def.type === W.IFCPROPERTYSET) {
       for (const pid of bezugIds(def.HasProperties)) {
-        const p = zeile(pid);
-        if (!/^(bkp|bkp[-_ ]?(nr|code|nummer))$/i.test(wert(p.Name))) continue;
+        const p = zeile(pid), pn = wert(p.Name);
+        if (/^isexternal$/i.test(pn)) { const v = wert(p.NominalValue).replace(/\./g, "").toUpperCase(); if (v === "T" || v === "TRUE" || v === "F" || v === "FALSE") objekte.forEach(o => extern.set(o, v[0] === "T")); continue; }
+        if (/^ebkp(-?h)?([-_ ]?(nr|code))?$/i.test(pn)) { const e = normEbkp(wert(p.NominalValue)); if (e) objekte.forEach(o => ebkpMerkmal.set(o, e)); continue; }
+        if (!/^(bkp|bkp[-_ ]?(nr|code|nummer))$/i.test(pn)) continue;
         const code = normBkp(wert(p.NominalValue));
         if (code) objekte.forEach(o => merkmal.set(o, code));
       }
@@ -128,7 +145,8 @@ export function analysiere(api: IfcAPI, modell: number, eigene: Record<string, s
     else if (eigene[typ]) { bkp = eigene[typ]!; herkunft = "eigene"; }
     else { bkp = regelBkp(typ, predefined, `${name} ${objektTyp}`); herkunft = bkp ? "regel" : "keine"; }
     const m = mengen.get(id) ?? { flaeche: 0, volumen: 0, laenge: 0 };
-    out.push({ id, typ, name, objektTyp, globalId: wert(e.GlobalId), predefined, bkp, herkunft, ...m });
+    const ex = extern.get(id);
+    out.push({ id, typ, name, objektTyp, globalId: wert(e.GlobalId), predefined, bkp, herkunft, ...m, ebkp: ebkpKlass.get(id) ?? ebkpMerkmal.get(id) ?? null, ...(ex === undefined ? {} : { extern: ex }) });
   }
   return out;
 }

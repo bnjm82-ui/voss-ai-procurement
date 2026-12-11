@@ -50,6 +50,7 @@ export async function oeffne(daten: Uint8Array, name: string) {
   if (modell >= 0) { a.CloseModel(modell); modell = -1; }
   modell = a.OpenModel(daten, { COORDINATE_TO_ORIGIN: true });
   datei = name; gewaehlt = null; auswahl = null;
+  (window as any).VIFC_OFFEN = true; // Kostenschätzung kann das Modell übernehmen
   baueSzene(a);
   neuAnalysieren();
 }
@@ -256,4 +257,14 @@ export function mount(h: HTMLElement, s: HTMLElement) {
   new ResizeObserver(() => zeichne()).observe(h);
   bindeDatei(h);
   zeichneSeite();
+}
+
+/** Für die Kostenschätzung nach eBKP-H: das im Viewer geöffnete Modell (oder null) */
+export const offenesModell = (): { datei: string; bauteile: Bauteil[] } | null => (bauteile.length ? { datei, bauteile } : null);
+
+/** Liest die Bauteile einer IFC-Datei ohne 3D-Ansicht (Kostenschätzung). Die Datei bleibt im Browser. */
+export async function liesBauteile(daten: Uint8Array): Promise<Bauteil[]> {
+  const a = await ifcApi();
+  const m = a.OpenModel(daten, { COORDINATE_TO_ORIGIN: true });
+  try { return analysiere(a, m, ladeZuordnung()); } finally { a.CloseModel(m); }
 }

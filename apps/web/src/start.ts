@@ -31,6 +31,7 @@ async function ladeAnsichten(ich?: Ich) {
   installierePruefung(ich);
   await import("./legacy/views.js");
   (await import("./cockpit")).installiere();
+  (await import("./planung")).installiere(ich);
   const handy = await import("./handy");
   handy.installiere(ich);
   installiereAbwicklung();

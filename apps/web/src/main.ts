@@ -7,6 +7,7 @@ import "./styles/handy.css";
 import "./styles/pruefung.css";
 import "./styles/abschluss.css";
 import "./styles/finanzierung.css";
+import "./styles/planung.css";
 import { starte } from "./start";
 import { istDesktop } from "./desktop";
 import { dez, loc, setzeSprache, sprache, tr, trText, type Sprache } from "./i18n";

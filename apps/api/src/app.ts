@@ -24,6 +24,7 @@ import { bieterpruefungRouten } from "./routes/bieterpruefung.js";
 import { demoAnbieter, type BonitaetsAnbieter } from "./schnittstellen/bonitaet.js";
 import { abschlussRouten } from "./routes/abschluss.js";
 import { finanzierungRouten } from "./routes/finanzierung.js";
+import { planungRouten } from "./routes/planung.js";
 
 export interface Konfig {
   db: Db;
@@ -128,6 +129,7 @@ export async function baueApp(k: Konfig) {
   await app.register(bieterpruefungRouten, { prefix: "/api" });
   await app.register(abschlussRouten, { prefix: "/api" });
   await app.register(finanzierungRouten, { prefix: "/api" });
+  await app.register(planungRouten, { prefix: "/api" });
   app.get("/api/health", async (_req, reply) => {
     try { await k.db.query("SELECT 1"); return { ok: true }; }
     catch { return reply.code(503).send({ ok: false, fehler: "Datenbank nicht erreichbar" }); }
