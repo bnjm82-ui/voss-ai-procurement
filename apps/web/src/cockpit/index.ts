@@ -8,6 +8,7 @@ import { ch, ico } from "./icons";
 import { zeigeLanding } from "./landing";
 import { tr } from "../i18n";
 import { installiere as installiereKundenalltag } from "../kundenalltag";
+import { installiere as installiereFinanzen } from "../finanzierung";
 
 export function installiere() {
   const w = window as any, V = w.VVIEWS;
@@ -16,6 +17,7 @@ export function installiere() {
   installiereUebersicht();
   installiereFrage();
   installiereKundenalltag();
+  installiereFinanzen();
   // Vertrauenssignale in der Seitenleiste
   const foot = document.querySelector(".side .foot");
   if (foot && !document.querySelector(".side .trust")) {

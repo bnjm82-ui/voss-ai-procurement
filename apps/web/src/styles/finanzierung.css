@@ -1,0 +1,81 @@
+/* Finanzen für Banken und Investoren: Prognose, Baukredit, Monatsbericht, Datenraum */
+.fz .r{text-align:right}
+.fz-kacheln{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.fz-k .v{font-size:26px}
+.fz-k .d{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fz-k .meter i{width:auto}
+.fz-tabs{display:inline-flex;margin-bottom:18px;padding:3px;border:1px solid transparent}
+.fz-tabs button{padding:7px 16px;font-weight:600;color:var(--ink2);background:transparent;border:0;cursor:pointer}
+.fz-tabs button.on{color:var(--ink)}
+.fz-ampel{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12px;white-space:nowrap}
+.fz-ampel i{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 16%,transparent)}
+.fz-ampel.gelb i{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}
+.fz-ampel.rot i{background:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent)}
+.fz-ampel.gelb{color:var(--warn)}.fz-ampel.rot{color:var(--bad)}.fz-ampel.gruen{color:var(--ok)}
+.tbl-wrap{overflow:auto;max-width:100%}
+.fz-tab td{vertical-align:top}
+.fz-tab tbody tr:hover td{background:var(--s2)}
+.fz-stapel{display:flex;flex-direction:column;gap:18px;min-width:0}
+.fz-warn{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,transparent);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+.fz-regeln{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.fz-regeln summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--ink2)}
+.fz-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px;align-items:end}
+.fz-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--ink2);font-weight:500}
+.fz-form label.breit,.fz-form .row-end,.fz-form table{grid-column:1/-1}
+.fz-form label.chk{flex-direction:row;align-items:center;gap:6px}
+.fz-form input:not([type=checkbox]),.fz-form select,.fz-form textarea{padding:8px 10px;border-radius:9px;border:1px solid var(--line2);background:var(--s1);color:var(--ink);font:inherit;font-size:13px;min-width:0}
+.fz-form input:disabled{opacity:.7}
+.fz-inp{display:flex;align-items:center;gap:6px}.fz-inp input{flex:1;width:100%}.fz-inp small{color:var(--ink3)}
+.fz-inline{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.fz-plan input{width:100%;padding:5px 8px!important}
+.fz-plan td{padding:5px 6px}
+/* Tranchen */
+.fz-trs{display:flex;flex-direction:column;gap:12px}
+.fz-tr{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--s1);border-left:4px solid var(--line2)}
+.fz-tr.bereit{border-left-color:var(--acc)}.fz-tr.faellig{border-left-color:var(--warn)}.fz-tr.beantragt{border-left-color:var(--sB)}.fz-tr.ausbezahlt{border-left-color:var(--ok)}
+.fz-tr-k{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.fz-tr-k small{display:block;color:var(--ink3);font-size:12px;margin-top:2px}
+.fz-tr-k .amt{text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+.fz-nr{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--s3);font-weight:700;font-size:13px}
+.fz-st{display:block;font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:2px}
+.fz-st.bereit{color:var(--acc)}.fz-st.faellig{color:var(--warn)}.fz-st.ausbezahlt{color:var(--ok)}.fz-st.beantragt{color:var(--ink2)}
+.fz-nw{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 14px}
+.fz-nw li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
+.fz-nw label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.fz-nw small a{display:inline-flex;gap:4px;align-items:center}
+.fz-nw select{font-size:11.5px;padding:3px 6px;border-radius:7px;border:1px solid var(--line2);background:var(--s1);color:var(--ink2);max-width:200px}
+.fz-tr-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.fz-tr-f .sp{flex:1}
+.fz-tr.geplant .fz-nw{opacity:.75}
+/* Baufortschritt */
+.fz-fs{display:flex;gap:28px;margin-bottom:10px}
+.fz-fs small{display:block;color:var(--ink3);font-size:12px}
+.fz-fs b{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.fz-bar{position:relative;height:8px;border-radius:6px;background:var(--s3);margin:6px 0 14px}
+.fz-bar i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--acc)}
+.fz-bar em{position:absolute;top:-4px;width:2px;height:16px;background:var(--ink2);transform:translateX(-1px)}
+.fz-log{list-style:none;margin:0;padding:0;font-size:13px}
+.fz-log li{padding:8px 0;border-bottom:1px solid var(--line)}
+.fz-log li:last-child{border-bottom:0}
+/* Datenraum */
+.fz-raum{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.fz-ordner{display:flex;flex-direction:column;gap:2px;padding:10px}
+.fz-ordner button{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;text-align:left;padding:9px 10px;border:0;border-radius:9px;background:transparent;color:var(--ink2);font:inherit;font-size:13px;cursor:pointer}
+.fz-ordner button:hover{background:var(--s2)}
+.fz-ordner button.on{background:var(--s3);color:var(--ink);font-weight:600}
+.fz-ordner button b{font-weight:600;color:var(--ink3);font-size:12px}
+.fz a[data-dok]{display:inline-flex;gap:6px;align-items:center;color:var(--ink);text-decoration:none;font-weight:550}
+.fz a[data-dok]:hover{color:var(--acc)}
+.fz code{font-size:11.5px;color:var(--ink3)}
+@media (max-width:1250px){.fz-kacheln{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.fz-kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}.fz-raum{grid-template-columns:1fr}.fz-ordner{flex-direction:row;overflow-x:auto}.fz-ordner button{flex:none}.fz-tabs{display:flex;overflow-x:auto}.fz-tabs button{flex:none}}
+@media (max-width:560px){.fz-kacheln{grid-template-columns:1fr}.fz-tr-k{grid-template-columns:auto 1fr}.fz-tr-k .amt{grid-column:1/-1;text-align:left}}
+/* Druck: Ampeln im Bericht */
+@media print{
+  .fz-druck .da{font-weight:700}
+  .fz-druck .da.gruen{color:#1d8457}.fz-druck .da.gelb{color:#a86c12}.fz-druck .da.rot{color:#c23b3b}
+  .fz-druck .fz-ampeln td{font-size:11pt}
+  .fz-druck svg{max-height:60mm}
+  .fz-druck h2{break-after:avoid}
+  .fz-druck table{break-inside:auto}.fz-druck tr{break-inside:avoid}
+}

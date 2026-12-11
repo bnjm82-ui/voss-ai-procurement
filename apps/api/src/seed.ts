@@ -1,5 +1,6 @@
 /** Legt einen Mandanten an, optional mit dem fiktiven Referenzszenario aus Cockpit 2.0 als Demo. */
-import { REFERENZSZENARIO as S, demoAuftragsbewertungen, demoBonitaet, regelwerk } from "@voss/core";
+import { REFERENZSZENARIO as S, demoAuftragsbewertungen, demoBonitaet, demoFinanzierung, regelwerk } from "@voss/core";
+import { createHash } from "node:crypto";
 import { protokolliere } from "./audit.js";
 import { hashPasswort } from "./auth/passwort.js";
 import type { Rolle } from "./auth/rollen.js";
@@ -53,6 +54,16 @@ export async function seedDemo(db: Db, passwort: string): Promise<{ mandantId: s
     await t.query(`INSERT INTO auftragsbewertung (mandant_id, bieter_name, projekt, bkp, abgeschlossen, auftragswert_chf, termintreue, qualitaet, kostentreue, nachtraege_prozent, maengel, kommentar)
       SELECT $1, x->>'name', x->>'projekt', x->>'bkp', (x->>'abgeschlossen')::date, (x->>'auftragswert_chf')::numeric, (x->>'termintreue')::int, (x->>'qualitaet')::int, (x->>'kostentreue')::int,
              (x->>'nachtraege_prozent')::numeric, (x->>'maengel')::int, 'Demo (fiktiv)' FROM jsonb_array_elements($2::jsonb) x`, [mandantId, JSON.stringify(bew)]);
+    // Finanzierung (fiktiv): Baukredit, frühere Monatsberichte, Dokumente im Datenraum
+    const fin = demoFinanzierung(S.P);
+    await t.query("INSERT INTO finanzierung (projekt_id, mandant_id, kredit) VALUES ($1, $2, $3)", [pr!.id, mandantId, JSON.stringify(fin.kredit)]);
+    for (const k of fin.berichte)
+      await t.query("INSERT INTO investorenbericht (mandant_id, projekt_id, monat, kennzahlen, kommentar) VALUES ($1, $2, $3, $4, 'Demo')", [mandantId, pr!.id, k.monat, JSON.stringify(k)]);
+    for (const d of fin.dokumente) {
+      const b = Buffer.from(d.text, "utf8");
+      await t.query("INSERT INTO datenraum_dokument (mandant_id, projekt_id, ordner, name, typ, groesse, sha256, vertraulich, inhalt) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+        [mandantId, pr!.id, d.ordner, d.name, d.typ, b.length, createHash("sha256").update(b).digest("hex"), d.vertraulich ?? false, b]);
+    }
     await protokolliere(t, { mandant_id: mandantId, benutzer_id: null, aktion: "demo.geladen", objekt: p.name, details: { pakete: S.P.length, bieter: S.BIETER.length } });
     return pr!.id;
   });
